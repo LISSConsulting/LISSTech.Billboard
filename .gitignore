@@ -10,3 +10,8 @@ Release/
 node_modules/
 **/.build/
 **/.swiftpm/
+
+# Secrets: env files are never committed (only .env.example). Secrets live in 1Password or Coolify.
+.env
+.env.*
+!.env.example
