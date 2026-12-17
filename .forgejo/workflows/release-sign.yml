@@ -17,6 +17,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Signer CN expected from Azure Artifact Signing (the validated legal entity). The EV certificate
+  # (provider "certificate") is a different identity: CN=LISS Consulting Corp.
+  ARTIFACT_SIGNING_EXPECTED_CN: LISS Technologies LLC
+
 concurrency:
   group: billboard-release-${{ inputs.expected_commit }}-${{ inputs.version }}
   cancel-in-progress: false
@@ -142,7 +147,7 @@ jobs:
               if ($signer.Subject -ne 'CN=LISS Consulting Corp.' -or $signer.Thumbprint -ne $expectedThumbprint) {
                 throw "Authenticode identity mismatch for $file."
               }
-            } elseif ($signer.Subject -notmatch '(?i)(^|, )CN=LISS Consulting Corp\.?(,|$)' -or
+            } elseif ($signer.Subject -notmatch ('(?i)(^|, )CN=' + [regex]::Escape($env:ARTIFACT_SIGNING_EXPECTED_CN) + '(,|$)') -or
                       $signer.Issuer -notmatch '(?i)CN=Microsoft ID Verified CS') {
               throw "Artifact Signing identity mismatch for ${file}: $($signer.Subject) / $($signer.Issuer)"
             }
