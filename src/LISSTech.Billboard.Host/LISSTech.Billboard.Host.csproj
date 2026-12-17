@@ -7,6 +7,10 @@
     <RootNamespace>LISSTech.Billboard.Host</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
+    <ApplicationIcon>..\LISSTech.Billboard\Assets\Brand\billboard.ico</ApplicationIcon>
+    <AssemblyTitle>LISS Technologies</AssemblyTitle>
+    <Product>LISS Technologies Billboard</Product>
+    <Company>LISS Consulting, Corp.</Company>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../LISSTech.Billboard/LISSTech.Billboard.csproj" />

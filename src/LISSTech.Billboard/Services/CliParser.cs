@@ -78,6 +78,17 @@ public static class CliParser
               --input-required     Require a non-blank response
               --input-multiline    Use a multiline text input
               --input-max-length <n> Character limit (1-10000; default 1024)
+              --header-label <text> Header text replacing the type label (e.g. "LISS Technologies")
+              --brand-badge        Show the brand logo in the header badge instead of the type glyph
+              --app-icon <path>    Local .ico/.png for the window/taskbar icon (default: LISS mark)
+              --width <px>         Toast width in DIPs (240-1200; default 420; toast only)
+              --show-in-taskbar    Give the toast a taskbar button (toast only)
+              --flash-taskbar      Flash the taskbar button on show / topmost-from (toast only)
+              --topmost-seconds <n> -1 topmost until closed (default), 0 never, N seconds (toast only)
+              --release-topmost-on-foreground Drop topmost when another app takes focus (toast only)
+              --monitor <name>     primary (default) or foreground monitor (toast only)
+              --countdown-to <iso> ISO-8601 instant; {remaining} in the message shows m:ss (toast only)
+              --topmost-from <iso> ISO-8601 instant at which the toast becomes topmost (toast only)
               --msp-name <text>    MSP/organization name woven into context footer
               --msp-logo <path>   Logo image file path or public HTTPS PNG/JPG/GIF
               --payload <base64>   Base64-encoded argument vector for safe process forwarding
@@ -195,6 +206,17 @@ public static class CliParser
         var inputRequired = false;
         var inputMultiline = false;
         var inputMaxLength = 1024;
+        string? headerLabel = null;
+        var brandBadge = false;
+        string? appIconPath = null;
+        var width = BillboardConfig.DefaultToastWidth;
+        var showInTaskbar = false;
+        var flashTaskbar = false;
+        var topmostSeconds = -1;
+        var releaseTopmostOnForeground = false;
+        var monitor = ToastMonitor.Primary;
+        DateTime? countdownTo = null;
+        DateTime? topmostFrom = null;
 
 
         if (boolFlags.Contains("json") || flags.ContainsKey("json"))
@@ -243,6 +265,32 @@ public static class CliParser
 
             if (root.TryGetProperty("MspLogo", out var mspLogoProp) || root.TryGetProperty("mspLogo", out mspLogoProp))
                 mspLogo = mspLogoProp.GetString();
+
+            if (root.TryGetProperty("HeaderLabel", out var headerLabelProp) || root.TryGetProperty("headerLabel", out headerLabelProp))
+                headerLabel = headerLabelProp.GetString();
+            if (root.TryGetProperty("BrandBadge", out var brandBadgeProp) || root.TryGetProperty("brandBadge", out brandBadgeProp))
+                brandBadge = brandBadgeProp.GetBoolean();
+            if (root.TryGetProperty("AppIconPath", out var appIconProp) || root.TryGetProperty("appIconPath", out appIconProp))
+                appIconPath = appIconProp.GetString();
+            if (root.TryGetProperty("Width", out var widthProp) || root.TryGetProperty("width", out widthProp))
+                width = widthProp.GetInt32();
+            if (root.TryGetProperty("ShowInTaskbar", out var taskbarProp) || root.TryGetProperty("showInTaskbar", out taskbarProp))
+                showInTaskbar = taskbarProp.GetBoolean();
+            if (root.TryGetProperty("FlashTaskbar", out var flashProp) || root.TryGetProperty("flashTaskbar", out flashProp))
+                flashTaskbar = flashProp.GetBoolean();
+            if (root.TryGetProperty("TopmostSeconds", out var topmostProp) || root.TryGetProperty("topmostSeconds", out topmostProp))
+                topmostSeconds = topmostProp.GetInt32();
+            if (root.TryGetProperty("ReleaseTopmostOnForeground", out var releaseProp) ||
+                root.TryGetProperty("releaseTopmostOnForeground", out releaseProp))
+                releaseTopmostOnForeground = releaseProp.GetBoolean();
+            if (root.TryGetProperty("Monitor", out var monitorProp) || root.TryGetProperty("monitor", out monitorProp))
+                monitor = ParseEnum<ToastMonitor>(monitorProp.GetString()!, "monitor");
+            if ((root.TryGetProperty("CountdownTo", out var countdownProp) || root.TryGetProperty("countdownTo", out countdownProp)) &&
+                countdownProp.ValueKind != JsonValueKind.Null)
+                countdownTo = ToastBehavior.ParseInstant(countdownProp.GetString() ?? "", "CountdownTo");
+            if ((root.TryGetProperty("TopmostFrom", out var topmostFromProp) || root.TryGetProperty("topmostFrom", out topmostFromProp)) &&
+                topmostFromProp.ValueKind != JsonValueKind.Null)
+                topmostFrom = ToastBehavior.ParseInstant(topmostFromProp.GetString() ?? "", "TopmostFrom");
             if ((root.TryGetProperty("Input", out var inputProp) ||
                  root.TryGetProperty("input", out inputProp)) &&
                 inputProp.ValueKind != JsonValueKind.Null)
@@ -333,6 +381,35 @@ public static class CliParser
 
         if (flags.TryGetValue("msp-logo", out var mspLogoStr) && mspLogoStr != null)
             mspLogo = mspLogoStr;
+
+        if (flags.TryGetValue("header-label", out var headerLabelStr) && headerLabelStr != null)
+            headerLabel = headerLabelStr;
+        if (boolFlags.Contains("brand-badge"))
+            brandBadge = true;
+        if (flags.TryGetValue("app-icon", out var appIconStr) && appIconStr != null)
+            appIconPath = appIconStr;
+        if (flags.TryGetValue("width", out var widthStr) && widthStr != null)
+        {
+            if (!int.TryParse(widthStr, out width))
+                throw new ArgumentException("--width must be a valid integer.");
+        }
+        if (boolFlags.Contains("show-in-taskbar"))
+            showInTaskbar = true;
+        if (boolFlags.Contains("flash-taskbar"))
+            flashTaskbar = true;
+        if (flags.TryGetValue("topmost-seconds", out var topmostStr) && topmostStr != null)
+        {
+            if (!int.TryParse(topmostStr, out topmostSeconds))
+                throw new ArgumentException("--topmost-seconds must be a valid integer.");
+        }
+        if (boolFlags.Contains("release-topmost-on-foreground"))
+            releaseTopmostOnForeground = true;
+        if (flags.TryGetValue("monitor", out var monitorStr) && monitorStr != null)
+            monitor = ParseEnum<ToastMonitor>(monitorStr, "monitor");
+        if (flags.TryGetValue("countdown-to", out var countdownStr) && countdownStr != null)
+            countdownTo = ToastBehavior.ParseInstant(countdownStr, "--countdown-to");
+        if (flags.TryGetValue("topmost-from", out var topmostFromStr) && topmostFromStr != null)
+            topmostFrom = ToastBehavior.ParseInstant(topmostFromStr, "--topmost-from");
         if (flags.TryGetValue("input-label", out var inputLabelStr) && inputLabelStr != null)
         {
             inputSpecified = true;
@@ -452,7 +529,19 @@ public static class CliParser
             Illustration = illustration,
             Branding = branding,
             Input = input,
+            HeaderLabel = headerLabel,
+            BrandBadge = brandBadge,
+            AppIconPath = appIconPath,
+            Width = width,
+            ShowInTaskbar = showInTaskbar,
+            FlashTaskbar = flashTaskbar,
+            TopmostSeconds = topmostSeconds,
+            ReleaseTopmostOnForeground = releaseTopmostOnForeground,
+            Monitor = monitor,
+            CountdownTo = countdownTo,
+            TopmostFrom = topmostFrom,
         };
+        ToastBehavior.ValidateToastOptions(config);
         config.PipeName = pipeName;
         return config;
     }

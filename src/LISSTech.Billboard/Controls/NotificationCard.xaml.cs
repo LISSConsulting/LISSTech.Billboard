@@ -75,7 +75,7 @@ public partial class NotificationCard : UserControl
         SetBadgeIcon(config.Type);
         BadgeIcon.Stroke = GetBadgeTextBrush(type, contrast);
 
-        TypeLabel.Text = config.Type switch
+        TypeLabel.Text = !string.IsNullOrWhiteSpace(config.HeaderLabel) ? config.HeaderLabel : config.Type switch
         {
             NotificationType.Info     => "INFORMATION",
             NotificationType.Warn     => "WARNING",
@@ -115,6 +115,17 @@ public partial class NotificationCard : UserControl
             closePath.Stroke = FindBrush($"Text.Body.{theme}");
 
         MspLogoImage.Opacity = ThemeService.IsDark(Theme) ? 0.5 : 0.35;
+        MspLogoImage.ToolTip = string.IsNullOrWhiteSpace(config.Branding?.Name) ? "LISS Technologies" : config.Branding!.Name;
+
+        // Brand badge: the logo replaces the type glyph on the left, and the dimmed header logo goes away.
+        BadgeIcon.Visibility = config.BrandBadge ? Visibility.Collapsed : Visibility.Visible;
+        BadgeLogo.Visibility = config.BrandBadge ? Visibility.Visible : Visibility.Collapsed;
+        MspLogoImage.Visibility = config.BrandBadge ? Visibility.Collapsed : Visibility.Visible;
+        if (config.BrandBadge)
+            Badge.Background = Brushes.Transparent;
+
+        // Without buttons the (empty) button row would only add dead space below the footer.
+        ButtonPanel.Visibility = config.Buttons.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 
         var showContentFooter = IsModal && IllustrationPanel.Visibility != Visibility.Visible;
         BrandFooter.Visibility = showContentFooter ? Visibility.Visible : Visibility.Collapsed;
@@ -316,22 +327,28 @@ public partial class NotificationCard : UserControl
 
         if (string.IsNullOrWhiteSpace(logoPath))
         {
-            MspLogoImage.Source = fallback;
+            SetLogo(fallback);
             return;
         }
 
         var image = ImageService.LoadImage(logoPath, 96);
         if (image != null)
         {
-            MspLogoImage.Source = image;
+            SetLogo(image);
             return;
         }
 
-        MspLogoImage.Source = fallback;
+        SetLogo(fallback);
         ImageService.DownloadAndCacheAsync(
             logoPath!,
             96,
-            loaded => MspLogoImage.Source = loaded);
+            loaded => SetLogo(loaded));
+    }
+
+    private void SetLogo(ImageSource source)
+    {
+        MspLogoImage.Source = source;
+        BadgeLogo.Source = source;
     }
 
     private static string GetDefaultBrand(NotificationType type, string? brand, bool isModal)
@@ -432,12 +449,15 @@ public partial class NotificationCard : UserControl
             : Visibility.Collapsed;
     }
 
+    /// <summary>Re-renders the message body (used for live countdown text).</summary>
+    public void SetMessage(string message) => ApplyMessage(message, Theme.ToString());
+
     private void ApplyMessage(string message, string theme)
     {
         var direction = TextDirectionService.GetFlowDirection(message);
         var doc = new FlowDocument
         {
-            FontFamily = new FontFamily("Cascadia Code, Aptos, Consolas, Segoe UI"),
+            FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI, Tahoma"),
             FontSize = 14,
             LineHeight = 22,
             Foreground = FindBrush($"Text.Body.{theme}"),

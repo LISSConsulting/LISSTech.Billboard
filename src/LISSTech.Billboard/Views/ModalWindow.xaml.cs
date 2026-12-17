@@ -24,6 +24,9 @@ public partial class ModalWindow : Window
     {
         InitializeComponent();
         _config = config;
+        Title = AppIdentity.WindowTitle(config);
+        Icon = AppIdentity.WindowIconFor(config);
+        SourceInitialized += (_, _) => AppIdentity.ApplyToWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle);
 
         var isDark = ThemeService.IsDark(theme);
         ModalContainer.Background = FindResource($"Card.Background.{theme}") as Brush ??

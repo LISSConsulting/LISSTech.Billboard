@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace LISSTech.Billboard.Models;
@@ -21,6 +22,12 @@ public enum ThemeMode
     GreatWave
 }
 
+public enum ToastMonitor
+{
+    Primary,
+    Foreground
+}
+
 public sealed class BillboardConfig
 {
     public NotificationType Type { get; init; }
@@ -33,6 +40,47 @@ public sealed class BillboardConfig
     public string? Illustration { get; init; }
     public BrandingConfig? Branding { get; init; }
     public InputDefinition? Input { get; init; }
+
+    // Header / identity options (toast and modal).
+
+    /// <summary>Header text replacing the type label (for example "LISS Technologies").</summary>
+    public string? HeaderLabel { get; init; }
+
+    /// <summary>Show the brand logo in the header badge instead of the type glyph.</summary>
+    public bool BrandBadge { get; init; }
+
+    /// <summary>Local .ico/.png used as the window and taskbar icon. Defaults to the built-in LISS mark.</summary>
+    public string? AppIconPath { get; init; }
+
+    // Toast-only options (ignored for modal billboards). Defaults match the original toast behaviour.
+
+    /// <summary>Toast width in device-independent pixels.</summary>
+    public int Width { get; init; } = DefaultToastWidth;
+
+    /// <summary>Show a taskbar button for the toast.</summary>
+    public bool ShowInTaskbar { get; init; }
+
+    /// <summary>Flash the taskbar button when the toast appears (and when TopmostFrom is reached).</summary>
+    public bool FlashTaskbar { get; init; }
+
+    /// <summary>-1 = topmost until closed; 0 = never topmost; N &gt; 0 = topmost for N seconds.</summary>
+    public int TopmostSeconds { get; init; } = -1;
+
+    /// <summary>Drop topmost when another process takes the foreground.</summary>
+    public bool ReleaseTopmostOnForeground { get; init; }
+
+    /// <summary>Monitor the toast appears on.</summary>
+    public ToastMonitor Monitor { get; init; } = ToastMonitor.Primary;
+
+    /// <summary>Instant the {remaining} placeholder in Message counts down to.</summary>
+    public DateTime? CountdownTo { get; init; }
+
+    /// <summary>Instant at which the toast becomes topmost again.</summary>
+    public DateTime? TopmostFrom { get; init; }
+
+    public const int DefaultToastWidth = 420;
+    public const int MinToastWidth = 240;
+    public const int MaxToastWidth = 1200;
 
     // Used by exe host for pipe IPC — not part of public API
     internal string? PipeName { get; set; }

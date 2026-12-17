@@ -201,6 +201,32 @@ Each type has:
 - **Light**, **dark**, and animated painting-inspired `StarryNight`, `WaterLilies`, and `GreatWave` themes
 - Optional required or multiline **modal user input**, returned as `BillboardResult.Input`
 
+### Toast Options
+
+These options apply to the non-modal toast only and are ignored for modals. Every default reproduces the original toast.
+
+| Parameter / CLI flag | Default | Effect |
+|---|---|---|
+| `-Width <int>` / `--width` | `420` | Toast width in DIPs (240–1200). |
+| `-ShowInTaskbar` / `--show-in-taskbar` | off | Gives the toast a taskbar button (titled with the notification title). The toast still never takes focus. |
+| `-FlashTaskbar` / `--flash-taskbar` | off | Flashes the taskbar button four times (`FLASHW_TRAY`), then leaves it highlighted, when the toast appears and once more when `-TopmostFrom` is reached. Never flashes repeatedly. Needs `-ShowInTaskbar` to be visible; a click on the toast stops the flash. |
+| `-TopmostSeconds <int>` / `--topmost-seconds` | `-1` | `-1` topmost until closed, `0` never topmost, `N` topmost for N seconds then released. |
+| `-ReleaseTopmostOnForeground` / `--release-topmost-on-foreground` | off | Drops topmost when another process takes the foreground. Stops applying once the `-TopmostFrom` raise has fired. |
+| `-Monitor Primary\|Foreground` / `--monitor` | `Primary` | `Foreground` places the toast bottom-right on the monitor holding the foreground window (primary if there is none). |
+| `-CountdownTo <DateTime>` / `--countdown-to <iso>` | none | `{remaining}` in the message is rendered as `m:ss` and refreshed live. At the target the toast stays and shows `0:00`; the calling script decides what happens next. |
+| `-TopmostFrom <DateTime>` / `--topmost-from <iso>` | none | Sets topmost at that instant (for example T-2 minutes), superseding a pending `-TopmostSeconds` release. A time already in the past makes the toast topmost immediately. |
+
+`DateTime` values without a time zone are local time. On the command line and in JSON, use ISO-8601 (`2026-12-18T09:55:00-05:00`, or `...Z`). The ✕ button still returns the normal `Dismissed` result.
+
+```powershell
+$deadline = (Get-Date).AddMinutes(10)
+$toast = New-BillboardNotification Warn 'Restart required' 'Restarting in **{remaining}**.' `
+    -Width 380 -ShowInTaskbar -FlashTaskbar -TopmostSeconds 0 `
+    -ReleaseTopmostOnForeground -Monitor Foreground `
+    -CountdownTo $deadline -TopmostFrom $deadline.AddMinutes(-2)
+Request-Billboard $toast
+```
+
 > [!NOTE]
 > Message text supports `**bold**`, `*italic*`, `` `code` ``, `- bullets`, `[links](https://...)`, and bare HTTPS URLs. Markdown images render as safe `[Image: alt text]`; they never fetch content.
 
@@ -218,6 +244,11 @@ Billboard.exe --type info --title "Update" --message "New version available"
 Billboard.exe --type question --title "Restart?" --message "Save work" \
   --buttons "Restart Now:restart:primary;Later:snooze:ghost:defer=4h" \
   --modal --pipe Billboard.abc123
+
+# Toast with taskbar button, live countdown, and a topmost raise 2 minutes before the deadline
+Billboard.exe --type warn --title "Restart required" --message "Restarting in **{remaining}**." \
+  --width 380 --show-in-taskbar --flash-taskbar --topmost-seconds 0 --monitor foreground \
+  --countdown-to 2026-12-18T09:55:00-05:00 --topmost-from 2026-12-18T09:53:00-05:00
 
 # Exit codes: 0=button clicked, 1=dismissed, 2=timeout, 100=error
 ```

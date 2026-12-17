@@ -50,6 +50,7 @@ public static class BillboardService
 
     private static void ValidateConfig(BillboardConfig config)
     {
+        ToastBehavior.ValidateToastOptions(config);
         if (config.Input == null)
             return;
 

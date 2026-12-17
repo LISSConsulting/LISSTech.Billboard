@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using LISSTech.Billboard;
+using LISSTech.Billboard.Helpers;
 using LISSTech.Billboard.Models;
 using LISSTech.Billboard.Services;
 
@@ -30,6 +31,9 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        // Group taskbar buttons under LISSTech.Billboard rather than the launcher (ServiceUI, console).
+        AppIdentity.SetProcessAppUserModelId();
+
         if (CliParser.IsHelpRequested(args))
         {
             Console.WriteLine(CliParser.GetUsage());
