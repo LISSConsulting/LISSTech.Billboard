@@ -28,6 +28,14 @@ public enum ToastMonitor
     Foreground
 }
 
+public enum ToastButtonLayout
+{
+    /// <summary>Full-width, tall, uppercase buttons stacked vertically (original look).</summary>
+    Stacked,
+    /// <summary>Sentence-case, normal-height buttons: primary full width, secondaries side by side.</summary>
+    Compact
+}
+
 public sealed class BillboardConfig
 {
     public NotificationType Type { get; init; }
@@ -45,6 +53,9 @@ public sealed class BillboardConfig
 
     /// <summary>Header text replacing the type label (for example "LISS Technologies").</summary>
     public string? HeaderLabel { get; init; }
+
+    /// <summary>Footer line replacing the default "Sent by ... Contact ..." text (toast and modal).</summary>
+    public string? FooterText { get; init; }
 
     /// <summary>Show the brand logo in the header badge instead of the type glyph.</summary>
     public bool BrandBadge { get; init; }
@@ -77,6 +88,9 @@ public sealed class BillboardConfig
 
     /// <summary>Instant at which the toast becomes topmost again.</summary>
     public DateTime? TopmostFrom { get; init; }
+
+    /// <summary>Button arrangement on toasts. Modals always use their own layout.</summary>
+    public ToastButtonLayout ButtonLayout { get; init; } = ToastButtonLayout.Stacked;
 
     public const int DefaultToastWidth = 420;
     public const int MinToastWidth = 240;

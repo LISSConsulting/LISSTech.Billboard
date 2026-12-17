@@ -79,8 +79,10 @@ public static class CliParser
               --input-multiline    Use a multiline text input
               --input-max-length <n> Character limit (1-10000; default 1024)
               --header-label <text> Header text replacing the type label (e.g. "LISS Technologies")
+              --footer-text <text> Footer line replacing the default "Sent by ... Contact ..." text
               --brand-badge        Show the brand logo in the header badge instead of the type glyph
               --app-icon <path>    Local .ico/.png for the window/taskbar icon (default: LISS mark)
+              --button-layout <l>  stacked (default) or compact: sentence-case, normal-height buttons (toast only)
               --width <px>         Toast width in DIPs (240-1200; default 420; toast only)
               --show-in-taskbar    Give the toast a taskbar button (toast only)
               --flash-taskbar      Flash the taskbar button on show / topmost-from (toast only)
@@ -207,8 +209,10 @@ public static class CliParser
         var inputMultiline = false;
         var inputMaxLength = 1024;
         string? headerLabel = null;
+        string? footerText = null;
         var brandBadge = false;
         string? appIconPath = null;
+        var buttonLayout = ToastButtonLayout.Stacked;
         var width = BillboardConfig.DefaultToastWidth;
         var showInTaskbar = false;
         var flashTaskbar = false;
@@ -268,10 +272,14 @@ public static class CliParser
 
             if (root.TryGetProperty("HeaderLabel", out var headerLabelProp) || root.TryGetProperty("headerLabel", out headerLabelProp))
                 headerLabel = headerLabelProp.GetString();
+            if (root.TryGetProperty("FooterText", out var footerProp) || root.TryGetProperty("footerText", out footerProp))
+                footerText = footerProp.GetString();
             if (root.TryGetProperty("BrandBadge", out var brandBadgeProp) || root.TryGetProperty("brandBadge", out brandBadgeProp))
                 brandBadge = brandBadgeProp.GetBoolean();
             if (root.TryGetProperty("AppIconPath", out var appIconProp) || root.TryGetProperty("appIconPath", out appIconProp))
                 appIconPath = appIconProp.GetString();
+            if (root.TryGetProperty("ButtonLayout", out var layoutProp) || root.TryGetProperty("buttonLayout", out layoutProp))
+                buttonLayout = ParseEnum<ToastButtonLayout>(layoutProp.GetString()!, "button layout");
             if (root.TryGetProperty("Width", out var widthProp) || root.TryGetProperty("width", out widthProp))
                 width = widthProp.GetInt32();
             if (root.TryGetProperty("ShowInTaskbar", out var taskbarProp) || root.TryGetProperty("showInTaskbar", out taskbarProp))
@@ -384,10 +392,14 @@ public static class CliParser
 
         if (flags.TryGetValue("header-label", out var headerLabelStr) && headerLabelStr != null)
             headerLabel = headerLabelStr;
+        if (flags.TryGetValue("footer-text", out var footerStr) && footerStr != null)
+            footerText = footerStr;
         if (boolFlags.Contains("brand-badge"))
             brandBadge = true;
         if (flags.TryGetValue("app-icon", out var appIconStr) && appIconStr != null)
             appIconPath = appIconStr;
+        if (flags.TryGetValue("button-layout", out var layoutStr) && layoutStr != null)
+            buttonLayout = ParseEnum<ToastButtonLayout>(layoutStr, "button layout");
         if (flags.TryGetValue("width", out var widthStr) && widthStr != null)
         {
             if (!int.TryParse(widthStr, out width))
@@ -530,8 +542,10 @@ public static class CliParser
             Branding = branding,
             Input = input,
             HeaderLabel = headerLabel,
+            FooterText = footerText,
             BrandBadge = brandBadge,
             AppIconPath = appIconPath,
+            ButtonLayout = buttonLayout,
             Width = width,
             ShowInTaskbar = showInTaskbar,
             FlashTaskbar = flashTaskbar,

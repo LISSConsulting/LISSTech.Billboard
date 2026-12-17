@@ -23,7 +23,9 @@ public class ToastOptionsParsingTests
     {
         var config = CliParser.Parse(Base);
 
+        Assert.Equal(ToastButtonLayout.Stacked, config.ButtonLayout);
         Assert.Null(config.HeaderLabel);
+        Assert.Null(config.FooterText);
         Assert.False(config.BrandBadge);
         Assert.Null(config.AppIconPath);
         Assert.Equal(420, config.Width);
@@ -64,10 +66,12 @@ public class ToastOptionsParsingTests
     {
         var config = CliParser.Parse(With(
             "--header-label", "LISS Technologies",
+            "--footer-text", "LISS Technologies support: helpdesk@lissconsulting.com \u00b7 +1 844 454 7743",
             "--brand-badge",
             "--app-icon", @"C:\ProgramData\LISS\icon.ico"));
 
         Assert.Equal("LISS Technologies", config.HeaderLabel);
+        Assert.Equal("LISS Technologies support: helpdesk@lissconsulting.com \u00b7 +1 844 454 7743", config.FooterText);
         Assert.True(config.BrandBadge);
         Assert.Equal(@"C:\ProgramData\LISS\icon.ico", config.AppIconPath);
     }
@@ -76,9 +80,10 @@ public class ToastOptionsParsingTests
     public void Json_HeaderOptions_Parse()
     {
         var config = CliParser.Parse(new[] { "--json" }, new StringReader(
-            """{"type":"info","title":"T","message":"M","HeaderLabel":"LISS Technologies","brandBadge":true,"AppIconPath":"x.ico"}"""));
+            """{"type":"info","title":"T","message":"M","HeaderLabel":"LISS Technologies","footerText":"Call us","brandBadge":true,"AppIconPath":"x.ico"}"""));
 
         Assert.Equal("LISS Technologies", config.HeaderLabel);
+        Assert.Equal("Call us", config.FooterText);
         Assert.True(config.BrandBadge);
         Assert.Equal("x.ico", config.AppIconPath);
     }
@@ -339,5 +344,90 @@ public class WindowTitleTests
             Branding = new BrandingConfig { Name = "Contoso IT" }
         };
         Assert.Equal("Contoso IT \u2013 Restart", Helpers.AppIdentity.WindowTitle(config));
+    }
+}
+
+public class ButtonLayoutTests
+{
+    private static readonly string[] Base = { "--type", "question", "--title", "T", "--message", "M" };
+
+    [Theory]
+    [InlineData("compact", ToastButtonLayout.Compact)]
+    [InlineData("Stacked", ToastButtonLayout.Stacked)]
+    public void Flag_ParsesLayout(string value, ToastButtonLayout expected)
+    {
+        var args = new string[Base.Length + 2];
+        Base.CopyTo(args, 0);
+        args[Base.Length] = "--button-layout";
+        args[Base.Length + 1] = value;
+        Assert.Equal(expected, CliParser.Parse(args).ButtonLayout);
+    }
+
+    [Fact]
+    public void Flag_RejectsUnknownLayout()
+    {
+        Assert.ThrowsAny<ArgumentException>(() => CliParser.Parse(new[]
+        {
+            "--type", "info", "--title", "T", "--message", "M", "--button-layout", "wide"
+        }));
+    }
+
+    [Fact]
+    public void Json_ParsesLayout()
+    {
+        var config = CliParser.Parse(new[] { "--json" }, new StringReader(
+            """{"type":"info","title":"T","message":"M","ButtonLayout":"Compact"}"""));
+        Assert.Equal(ToastButtonLayout.Compact, config.ButtonLayout);
+    }
+
+    [Fact]
+    public void Rows_AllFitInOneRow()
+    {
+        var rows = ToastBehavior.PlanCompactRows(new[] { 90.0, 80.0, 70.0 }, primaryIndex: 0, available: 300, gap: 8);
+        Assert.Single(rows);
+        Assert.Equal(new[] { 0, 1, 2 }, rows[0]);
+    }
+
+    [Fact]
+    public void Rows_PrimaryFullWidthThenSecondariesSideBySide()
+    {
+        // 3 buttons of ~130 px on a 312 px row: 130*3 + 16 > 312.
+        var rows = ToastBehavior.PlanCompactRows(new[] { 130.0, 130.0, 130.0 }, primaryIndex: 0, available: 312, gap: 8);
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(new[] { 0 }, rows[0]);
+        Assert.Equal(new[] { 1, 2 }, rows[1]);
+    }
+
+    [Fact]
+    public void Rows_PrimaryInTheMiddleStillLeadsItsOwnRow()
+    {
+        var rows = ToastBehavior.PlanCompactRows(new[] { 130.0, 130.0, 130.0 }, primaryIndex: 1, available: 312, gap: 8);
+        Assert.Equal(new[] { 1 }, rows[0]);
+        Assert.Equal(new[] { 0, 2 }, rows[1]);
+    }
+
+    [Fact]
+    public void Rows_SecondariesWrapWhenTheyDoNotFitTogether()
+    {
+        var rows = ToastBehavior.PlanCompactRows(new[] { 200.0, 180.0, 180.0 }, primaryIndex: 0, available: 312, gap: 8);
+        Assert.Equal(3, rows.Count);
+        Assert.Equal(new[] { 0 }, rows[0]);
+        Assert.Equal(new[] { 1 }, rows[1]);
+        Assert.Equal(new[] { 2 }, rows[2]);
+    }
+
+    [Fact]
+    public void Rows_WithoutPrimary_PackLeftToRight()
+    {
+        var rows = ToastBehavior.PlanCompactRows(new[] { 150.0, 150.0, 150.0 }, primaryIndex: -1, available: 312, gap: 8);
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(new[] { 0, 1 }, rows[0]);
+        Assert.Equal(new[] { 2 }, rows[1]);
+    }
+
+    [Fact]
+    public void Rows_NoButtons_NoRows()
+    {
+        Assert.Empty(ToastBehavior.PlanCompactRows(Array.Empty<double>(), -1, 300, 8));
     }
 }

@@ -15,6 +15,7 @@ namespace LISSTech.Billboard.Views;
 public partial class ToastWindow : Window
 {
     private readonly BillboardConfig _config;
+    private const double ScreenMargin = 16;
     private readonly DispatcherTimer? _timer;
     private DispatcherTimer? _releaseTopmostTimer;
     private DispatcherTimer? _raiseTopmostTimer;
@@ -46,6 +47,8 @@ public partial class ToastWindow : Window
         Card.Theme = theme;
 
         Width = config.Width;
+        // Content may grow up to the work area; the message scrolls only as a last resort.
+        MaxHeight = ScreenHelper.GetPrimaryWorkArea().Height - 2 * ScreenMargin;
         ShowInTaskbar = config.ShowInTaskbar;
         Title = AppIdentity.WindowTitle(config);
         Icon = AppIdentity.WindowIconFor(config);
@@ -90,7 +93,10 @@ public partial class ToastWindow : Window
             if (config.Monitor == ToastMonitor.Foreground)
                 _anchorBottom = ScreenHelper.PositionBottomRight(this, ScreenHelper.GetForegroundWorkArea(this));
             else
+            {
                 ScreenHelper.PositionBottomRight(this);
+                _anchorBottom = ScreenHelper.GetPrimaryWorkArea().Bottom - ScreenMargin;
+            }
             AnimateIn();
             StartTopmostBehavior();
             StartCountdown();
@@ -114,6 +120,8 @@ public partial class ToastWindow : Window
         {
             var hwnd = new WindowInteropHelper(this).Handle;
             AppIdentity.ApplyToWindow(hwnd);
+            if (config.Monitor == ToastMonitor.Foreground)
+                MaxHeight = ScreenHelper.GetForegroundWorkArea(this).Height - 2 * ScreenMargin;
             var exStyle = NativeMethods.GetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE);
             NativeMethods.SetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE, exStyle | NativeMethods.WS_EX_NOACTIVATE);
         };
