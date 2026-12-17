@@ -440,7 +440,7 @@ public partial class NotificationCard : UserControl
         var direction = TextDirectionService.GetFlowDirection(message);
         var doc = new FlowDocument
         {
-            FontFamily = new FontFamily("Cascadia Code, Aptos, Consolas, Segoe UI"),
+            FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI, Tahoma"),
             FontSize = 14,
             LineHeight = 22,
             Foreground = FindBrush($"Text.Body.{theme}"),

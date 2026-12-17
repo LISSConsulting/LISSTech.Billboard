@@ -175,7 +175,7 @@
                      Grid.Row="1"
                      HorizontalAlignment="Left"
                      Margin="30,8,30,24"
-                     FontFamily="Cascadia Code, Aptos, Consolas, Segoe UI"
+                     FontFamily="Segoe UI Variable Text, Segoe UI, Tahoma"
                      FontSize="11.5"
                      LineHeight="19"
                      Opacity="0.28"

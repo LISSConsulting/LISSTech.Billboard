@@ -293,3 +293,24 @@ public class TopmostPlanTests
         Assert.Equal(824, top);
     }
 }
+
+public class WindowTitleTests
+{
+    [Fact]
+    public void WindowTitle_UsesLissBrandByDefault()
+    {
+        var config = new BillboardConfig { Title = "Restart" };
+        Assert.Equal("LISS Technologies \u2013 Restart", Helpers.AppIdentity.WindowTitle(config));
+    }
+
+    [Fact]
+    public void WindowTitle_UsesBrandingNameWhenProvided()
+    {
+        var config = new BillboardConfig
+        {
+            Title = "Restart",
+            Branding = new BrandingConfig { Name = "Contoso IT" }
+        };
+        Assert.Equal("Contoso IT \u2013 Restart", Helpers.AppIdentity.WindowTitle(config));
+    }
+}

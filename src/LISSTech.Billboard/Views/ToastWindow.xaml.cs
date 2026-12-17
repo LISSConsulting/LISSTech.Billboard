@@ -47,8 +47,8 @@ public partial class ToastWindow : Window
 
         Width = config.Width;
         ShowInTaskbar = config.ShowInTaskbar;
-        if (config.ShowInTaskbar)
-            Title = config.Title;
+        Title = AppIdentity.WindowTitle(config);
+        Icon = AppIdentity.WindowIcon;
 
         _topmostPlan = ToastBehavior.PlanTopmost(config.TopmostSeconds, config.TopmostFrom, DateTime.UtcNow);
         Topmost = _topmostPlan.InitialTopmost;
@@ -113,6 +113,7 @@ public partial class ToastWindow : Window
         SourceInitialized += (_, _) =>
         {
             var hwnd = new WindowInteropHelper(this).Handle;
+            AppIdentity.ApplyToWindow(hwnd);
             var exStyle = NativeMethods.GetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE);
             NativeMethods.SetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE, exStyle | NativeMethods.WS_EX_NOACTIVATE);
         };
