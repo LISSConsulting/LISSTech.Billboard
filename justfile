@@ -6,7 +6,11 @@ release_dir  := justfile_directory() / "Release/LISSTech.Billboard"
 assembly_dir := release_dir / "Assembly"
 bin_dir      := release_dir / "Bin"
 
-# Code signing (set CODE_SIGNING_CERTIFICATE_THUMBPRINT in .env or environment)
+# Code signing provider: "certificate" (EV certificate in the Windows store; default) or
+# "artifact-signing" (Azure Artifact Signing; needs AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET)
+signing_provider   := env("BILLBOARD_SIGNING_PROVIDER", "certificate")
+
+# Code signing, certificate provider (set CODE_SIGNING_CERTIFICATE_THUMBPRINT in .env or environment)
 signing_thumbprint := env("CODE_SIGNING_CERTIFICATE_THUMBPRINT", "")
 timestamp_url      := "http://timestamp.digicert.com"
 sign_description   := "LISSTech Billboard"
@@ -209,11 +213,22 @@ smoke:
 
 # ── Sign ────────────────────────────────────────────────────────────────────
 
-# Sign DLLs, exe, and PS module files in Release/
+# Sign DLLs, exe, and PS module files in Release/ (provider: BILLBOARD_SIGNING_PROVIDER)
 [script('pwsh', '-NoProfile')]
 [extension('.ps1')]
 sign:
     $ErrorActionPreference = 'Stop'
+    $provider = '{{ signing_provider }}'
+    if (-not $provider) { $provider = 'certificate' }
+    if ($provider -eq 'artifact-signing') {
+        & '{{ justfile_directory() }}/scripts/artifact-signing/Invoke-ArtifactSigning.ps1' `
+            -ReleaseDir '{{ release_dir }}' -Description '{{ sign_description }}'
+        exit $LASTEXITCODE
+    }
+    if ($provider -ne 'certificate') {
+        Write-Host "`n❌ Unknown BILLBOARD_SIGNING_PROVIDER '$provider' (use 'certificate' or 'artifact-signing')" -ForegroundColor Red
+        exit 1
+    }
     $thumbprint = '{{ signing_thumbprint }}'
     if (-not $thumbprint) {
         Write-Host "`n⏭️  Skipping signing (no certificate)" -ForegroundColor Yellow
