@@ -17,6 +17,28 @@ internal static class AppIdentity
 
     private static ImageSource? _icon;
 
+    /// <summary>Caller-supplied icon when AppIconPath loads, otherwise the built-in LISS mark.</summary>
+    public static ImageSource? WindowIconFor(BillboardConfig config)
+    {
+        if (!string.IsNullOrWhiteSpace(config.AppIconPath) && System.IO.File.Exists(config.AppIconPath))
+        {
+            try
+            {
+                var frame = BitmapFrame.Create(
+                    new Uri(System.IO.Path.GetFullPath(config.AppIconPath), UriKind.Absolute),
+                    BitmapCreateOptions.None,
+                    BitmapCacheOption.OnLoad);
+                frame.Freeze();
+                return frame;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Billboard: failed to load app icon: {ex.Message}");
+            }
+        }
+        return WindowIcon;
+    }
+
     /// <summary>Multi-size (16-256 px) LISS mark for Window.Icon.</summary>
     public static ImageSource? WindowIcon
     {

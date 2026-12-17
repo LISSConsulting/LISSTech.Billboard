@@ -119,6 +119,13 @@ function New-BillboardNotification {
 
         [string]$Illustration,
 
+        # Header / identity options.
+        [string]$HeaderLabel,
+
+        [switch]$BrandBadge,
+
+        [string]$AppIconPath,
+
         # Toast-only options (ignored for modal notifications).
         [ValidateRange(240, 1200)]
         [int]$Width,
@@ -169,6 +176,15 @@ function New-BillboardNotification {
         $config.GetType().GetProperty('Illustration').SetValue($config, $Illustration)
     }
 
+    if ($PSBoundParameters.ContainsKey('HeaderLabel') -and $HeaderLabel) {
+        $config.GetType().GetProperty('HeaderLabel').SetValue($config, $HeaderLabel)
+    }
+    if ($BrandBadge) {
+        $config.GetType().GetProperty('BrandBadge').SetValue($config, $true)
+    }
+    if ($PSBoundParameters.ContainsKey('AppIconPath') -and $AppIconPath) {
+        $config.GetType().GetProperty('AppIconPath').SetValue($config, $AppIconPath)
+    }
     if ($PSBoundParameters.ContainsKey('Width')) {
         $config.GetType().GetProperty('Width').SetValue($config, $Width)
     }
@@ -380,6 +396,13 @@ function ConvertTo-CliArgs {
     }
     if ($Config.Illustration) {
         $cliArgs.Add('--illustration'); $cliArgs.Add($Config.Illustration)
+    }
+    if ($Config.HeaderLabel) {
+        $cliArgs.Add('--header-label'); $cliArgs.Add($Config.HeaderLabel)
+    }
+    if ($Config.BrandBadge) { $cliArgs.Add('--brand-badge') }
+    if ($Config.AppIconPath) {
+        $cliArgs.Add('--app-icon'); $cliArgs.Add($Config.AppIconPath)
     }
     if ($Config.Width -ne [LISSTech.Billboard.Models.BillboardConfig]::DefaultToastWidth) {
         $cliArgs.Add('--width'); $cliArgs.Add($Config.Width.ToString())

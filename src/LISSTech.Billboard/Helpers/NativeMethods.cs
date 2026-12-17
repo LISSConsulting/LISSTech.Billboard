@@ -13,7 +13,6 @@ internal static class NativeMethods
 
     public const uint FLASHW_STOP = 0;
     public const uint FLASHW_TRAY = 0x2;
-    public const uint FLASHW_TIMERNOFG = 0xC;
 
     public const uint MONITOR_DEFAULTTONEAREST = 2;
 

@@ -41,6 +41,17 @@ public sealed class BillboardConfig
     public BrandingConfig? Branding { get; init; }
     public InputDefinition? Input { get; init; }
 
+    // Header / identity options (toast and modal).
+
+    /// <summary>Header text replacing the type label (for example "LISS Technologies").</summary>
+    public string? HeaderLabel { get; init; }
+
+    /// <summary>Show the brand logo in the header badge instead of the type glyph.</summary>
+    public bool BrandBadge { get; init; }
+
+    /// <summary>Local .ico/.png used as the window and taskbar icon. Defaults to the built-in LISS mark.</summary>
+    public string? AppIconPath { get; init; }
+
     // Toast-only options (ignored for modal billboards). Defaults match the original toast behaviour.
 
     /// <summary>Toast width in device-independent pixels.</summary>

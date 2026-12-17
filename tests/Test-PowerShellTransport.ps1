@@ -67,6 +67,9 @@ try {
         -Type Warn `
         -Title 'Restart soon' `
         -Message 'Restarting in **{remaining}**.' `
+        -HeaderLabel 'LISS Technologies' `
+        -BrandBadge `
+        -AppIconPath 'C:\ProgramData\LISS\icon.ico' `
         -Width 380 `
         -ShowInTaskbar `
         -FlashTaskbar `
@@ -81,7 +84,8 @@ try {
         ConvertTo-CliArgs $Config
     } $toast)
     $roundTripped = [LISSTech.Billboard.Services.CliParser]::Parse([string[]]$toastArgs)
-    if ($roundTripped.Width -ne 380 -or -not $roundTripped.ShowInTaskbar -or -not $roundTripped.FlashTaskbar `
+    if ($roundTripped.HeaderLabel -ne 'LISS Technologies' -or -not $roundTripped.BrandBadge -or $roundTripped.AppIconPath -ne 'C:\ProgramData\LISS\icon.ico' `
+        -or $roundTripped.Width -ne 380 -or -not $roundTripped.ShowInTaskbar -or -not $roundTripped.FlashTaskbar `
         -or $roundTripped.TopmostSeconds -ne 30 -or -not $roundTripped.ReleaseTopmostOnForeground `
         -or $roundTripped.Monitor -ne [LISSTech.Billboard.Models.ToastMonitor]::Foreground `
         -or $roundTripped.CountdownTo.ToUniversalTime() -ne $countdownTo.ToUniversalTime() `
@@ -94,7 +98,7 @@ try {
         param($Config)
         ConvertTo-CliArgs $Config
     } $plain)
-    if ($plainArgs -match '^--(width|show-in-taskbar|flash-taskbar|topmost-seconds|release-topmost-on-foreground|monitor|countdown-to|topmost-from)$') {
+    if ($plainArgs -match '^--(header-label|brand-badge|app-icon|width|show-in-taskbar|flash-taskbar|topmost-seconds|release-topmost-on-foreground|monitor|countdown-to|topmost-from)$') {
         throw "Default notification emitted toast option flags: $($plainArgs -join ' ')"
     }
 

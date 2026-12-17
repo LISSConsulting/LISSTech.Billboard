@@ -32,11 +32,18 @@
                   Grid.Column="0"
                   Width="32" Height="32"
                   CornerRadius="8">
-            <Path x:Name="BadgeIcon"
-                  Width="18" Height="18"
-                  Stretch="Uniform"
-                  StrokeThickness="2"
-                  Fill="Transparent" />
+            <Grid>
+              <Path x:Name="BadgeIcon"
+                    Width="18" Height="18"
+                    Stretch="Uniform"
+                    StrokeThickness="2"
+                    Fill="Transparent" />
+              <Image x:Name="BadgeLogo"
+                     Width="30" Height="30"
+                     Stretch="Uniform"
+                     Visibility="Collapsed"
+                     IsHitTestVisible="False" />
+            </Grid>
           </Border>
 
           <TextBlock x:Name="TypeLabel"
@@ -51,8 +58,7 @@
                  VerticalAlignment="Center"
                  Margin="0,0,14,0"
                  Opacity="0.5"
-                 Stretch="Uniform"
-                 IsHitTestVisible="False" />
+                 Stretch="Uniform" />
 
           <Button x:Name="CloseButton"
                   Grid.Column="4"
@@ -175,10 +181,10 @@
                      Grid.Row="1"
                      HorizontalAlignment="Left"
                      Margin="30,8,30,24"
-                     FontFamily="Segoe UI Variable Text, Segoe UI, Tahoma"
+                     FontFamily="Cascadia Code, Aptos, Consolas, Segoe UI"
                      FontSize="11.5"
                      LineHeight="19"
-                     Opacity="0.28"
+                     Opacity="0.9"
                      TextWrapping="Wrap"
                      Visibility="Collapsed" />
 

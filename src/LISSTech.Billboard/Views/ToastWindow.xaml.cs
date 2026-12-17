@@ -48,7 +48,7 @@ public partial class ToastWindow : Window
         Width = config.Width;
         ShowInTaskbar = config.ShowInTaskbar;
         Title = AppIdentity.WindowTitle(config);
-        Icon = AppIdentity.WindowIcon;
+        Icon = AppIdentity.WindowIconFor(config);
 
         _topmostPlan = ToastBehavior.PlanTopmost(config.TopmostSeconds, config.TopmostFrom, DateTime.UtcNow);
         Topmost = _topmostPlan.InitialTopmost;
@@ -95,7 +95,7 @@ public partial class ToastWindow : Window
             StartTopmostBehavior();
             StartCountdown();
             if (config.FlashTaskbar)
-                Flash(NativeMethods.FLASHW_TRAY | NativeMethods.FLASHW_TIMERNOFG);
+                Flash(NativeMethods.FLASHW_TRAY, FlashCount);
         };
 
         // Growing or shrinking content (e.g. m:ss reflow) keeps the bottom edge anchored
@@ -106,7 +106,7 @@ public partial class ToastWindow : Window
                 Top = _anchorBottom - ActualHeight;
         };
 
-        PreviewMouseDown += (_, _) => Flash(NativeMethods.FLASHW_STOP);
+        PreviewMouseDown += (_, _) => Flash(NativeMethods.FLASHW_STOP, 0);
         Closed += (_, _) => StopBehaviors();
 
         // Prevent toast from stealing focus via WS_EX_NOACTIVATE
@@ -134,7 +134,7 @@ public partial class ToastWindow : Window
                 _releaseTopmostTimer?.Stop();
                 Topmost = true;
                 if (_config.FlashTaskbar)
-                    Flash(NativeMethods.FLASHW_TRAY | NativeMethods.FLASHW_TIMERNOFG);
+                    Flash(NativeMethods.FLASHW_TRAY, FlashCount);
             });
 
         if (_config.ReleaseTopmostOnForeground)
@@ -193,7 +193,10 @@ public partial class ToastWindow : Window
         Card.SetMessage(ToastBehavior.ApplyCountdown(_config.Message, remaining));
     }
 
-    private void Flash(uint flags)
+    // Flash a few times, then leave the button highlighted until the user acts.
+    private const uint FlashCount = 4;
+
+    private void Flash(uint flags, uint count)
     {
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero)
@@ -203,7 +206,7 @@ public partial class ToastWindow : Window
             cbSize = (uint)Marshal.SizeOf(typeof(NativeMethods.FLASHWINFO)),
             hwnd = hwnd,
             dwFlags = flags,
-            uCount = 0,
+            uCount = count,
             dwTimeout = 0
         };
         NativeMethods.FlashWindowEx(ref info);

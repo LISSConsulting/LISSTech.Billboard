@@ -23,6 +23,9 @@ public class ToastOptionsParsingTests
     {
         var config = CliParser.Parse(Base);
 
+        Assert.Null(config.HeaderLabel);
+        Assert.False(config.BrandBadge);
+        Assert.Null(config.AppIconPath);
         Assert.Equal(420, config.Width);
         Assert.False(config.ShowInTaskbar);
         Assert.False(config.FlashTaskbar);
@@ -54,6 +57,30 @@ public class ToastOptionsParsingTests
         Assert.Equal(ToastMonitor.Foreground, config.Monitor);
         Assert.Equal(new DateTime(2026, 12, 18, 14, 55, 0, DateTimeKind.Utc), config.CountdownTo);
         Assert.Equal(new DateTime(2026, 12, 18, 14, 53, 0, DateTimeKind.Utc), config.TopmostFrom);
+    }
+
+    [Fact]
+    public void Flags_HeaderOptions_Parse()
+    {
+        var config = CliParser.Parse(With(
+            "--header-label", "LISS Technologies",
+            "--brand-badge",
+            "--app-icon", @"C:\ProgramData\LISS\icon.ico"));
+
+        Assert.Equal("LISS Technologies", config.HeaderLabel);
+        Assert.True(config.BrandBadge);
+        Assert.Equal(@"C:\ProgramData\LISS\icon.ico", config.AppIconPath);
+    }
+
+    [Fact]
+    public void Json_HeaderOptions_Parse()
+    {
+        var config = CliParser.Parse(new[] { "--json" }, new StringReader(
+            """{"type":"info","title":"T","message":"M","HeaderLabel":"LISS Technologies","brandBadge":true,"AppIconPath":"x.ico"}"""));
+
+        Assert.Equal("LISS Technologies", config.HeaderLabel);
+        Assert.True(config.BrandBadge);
+        Assert.Equal("x.ico", config.AppIconPath);
     }
 
     [Theory]

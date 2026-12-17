@@ -209,7 +209,7 @@ These options apply to the non-modal toast only and are ignored for modals. Ever
 |---|---|---|
 | `-Width <int>` / `--width` | `420` | Toast width in DIPs (240–1200). |
 | `-ShowInTaskbar` / `--show-in-taskbar` | off | Gives the toast a taskbar button (titled with the notification title). The toast still never takes focus. |
-| `-FlashTaskbar` / `--flash-taskbar` | off | Flashes the taskbar button (`FLASHW_TRAY \| FLASHW_TIMERNOFG`) when the toast appears and again when `-TopmostFrom` is reached. Needs `-ShowInTaskbar` to be visible; a click on the toast stops the flash. |
+| `-FlashTaskbar` / `--flash-taskbar` | off | Flashes the taskbar button four times (`FLASHW_TRAY`), then leaves it highlighted, when the toast appears and once more when `-TopmostFrom` is reached. Never flashes repeatedly. Needs `-ShowInTaskbar` to be visible; a click on the toast stops the flash. |
 | `-TopmostSeconds <int>` / `--topmost-seconds` | `-1` | `-1` topmost until closed, `0` never topmost, `N` topmost for N seconds then released. |
 | `-ReleaseTopmostOnForeground` / `--release-topmost-on-foreground` | off | Drops topmost when another process takes the foreground. Stops applying once the `-TopmostFrom` raise has fired. |
 | `-Monitor Primary\|Foreground` / `--monitor` | `Primary` | `Foreground` places the toast bottom-right on the monitor holding the foreground window (primary if there is none). |
