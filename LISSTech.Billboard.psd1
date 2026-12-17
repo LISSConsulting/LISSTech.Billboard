@@ -40,7 +40,7 @@
             Tags         = @('Windows', 'WPF', 'Notification', 'Toast', 'Modal', 'Endpoint', 'RMM', 'MDM', 'MSP', 'ServiceUI', 'Branding', 'DarkMode')
             LicenseUri   = 'https://github.com/LISSConsulting/LISSTech.Billboard/blob/trunk/LICENSE'
             ProjectUri   = 'https://github.com/LISSConsulting/LISSTech.Billboard'
-            ReleaseNotes = 'Adds optional toast options: -Width, -ShowInTaskbar, -FlashTaskbar, -TopmostSeconds, -ReleaseTopmostOnForeground, -Monitor Foreground, -CountdownTo with a live {remaining} placeholder, and -TopmostFrom. Defaults keep the existing toast behavior.'
+            ReleaseNotes = 'Adds optional toast options: -Width, -ShowInTaskbar, -FlashTaskbar, -TopmostSeconds, -ReleaseTopmostOnForeground, -Monitor Foreground, -CountdownTo with a live {remaining} placeholder, and -TopmostFrom. Defaults keep the existing toast behavior. This release is unsigned by decision of 2026-12-17.'
         }
     }
 }
