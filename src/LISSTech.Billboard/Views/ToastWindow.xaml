@@ -9,7 +9,6 @@
         ShowActivated="False"
         Topmost="True"
         Width="420"
-        MaxHeight="800"
         SizeToContent="Height">
 
   <Border x:Name="CardBorder" CornerRadius="14">

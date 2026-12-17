@@ -6,6 +6,8 @@
   <Style x:Key="PrimaryButton" TargetType="Button">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Padding" Value="32,14" />
+    <Setter Property="FontSize" Value="15" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
@@ -14,14 +16,14 @@
                   BorderBrush="#0D4FA8"
                   BorderThickness="2"
                   CornerRadius="6"
-                  Padding="32,14">
+                  Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center"
                               VerticalAlignment="Center">
               <ContentPresenter.Resources>
                 <Style TargetType="TextBlock">
                   <Setter Property="FontFamily" Value="{StaticResource InterFont}" />
                   <Setter Property="FontWeight" Value="Bold" />
-                  <Setter Property="FontSize" Value="15" />
+                  <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=Button}}" />
                   <Setter Property="Foreground" Value="White" />
                 </Style>
               </ContentPresenter.Resources>
@@ -45,6 +47,8 @@
   <Style x:Key="DangerButton.Dark" TargetType="Button">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Padding" Value="32,14" />
+    <Setter Property="FontSize" Value="15" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
@@ -53,14 +57,14 @@
                   BorderBrush="#B02020"
                   BorderThickness="2"
                   CornerRadius="6"
-                  Padding="32,14">
+                  Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center"
                               VerticalAlignment="Center">
               <ContentPresenter.Resources>
                 <Style TargetType="TextBlock">
                   <Setter Property="FontFamily" Value="{StaticResource InterFont}" />
                   <Setter Property="FontWeight" Value="Bold" />
-                  <Setter Property="FontSize" Value="15" />
+                  <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=Button}}" />
                   <Setter Property="Foreground" Value="White" />
                 </Style>
               </ContentPresenter.Resources>
@@ -83,6 +87,8 @@
   <Style x:Key="DangerButton.Light" TargetType="Button">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Padding" Value="32,14" />
+    <Setter Property="FontSize" Value="15" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
@@ -91,14 +97,14 @@
                   BorderBrush="#A02020"
                   BorderThickness="2"
                   CornerRadius="6"
-                  Padding="32,14">
+                  Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center"
                               VerticalAlignment="Center">
               <ContentPresenter.Resources>
                 <Style TargetType="TextBlock">
                   <Setter Property="FontFamily" Value="{StaticResource InterFont}" />
                   <Setter Property="FontWeight" Value="Bold" />
-                  <Setter Property="FontSize" Value="15" />
+                  <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=Button}}" />
                   <Setter Property="Foreground" Value="White" />
                 </Style>
               </ContentPresenter.Resources>
@@ -121,6 +127,8 @@
   <Style x:Key="GhostButton.Dark" TargetType="Button">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Padding" Value="32,14" />
+    <Setter Property="FontSize" Value="15" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
@@ -129,14 +137,14 @@
                   BorderBrush="#26FFFFFF"
                   BorderThickness="2"
                   CornerRadius="6"
-                  Padding="32,14">
+                  Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center"
                               VerticalAlignment="Center">
               <ContentPresenter.Resources>
                 <Style TargetType="TextBlock">
                   <Setter Property="FontFamily" Value="{StaticResource InterFont}" />
                   <Setter Property="FontWeight" Value="Bold" />
-                  <Setter Property="FontSize" Value="15" />
+                  <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=Button}}" />
                   <Setter Property="Foreground" Value="#B3FFFFFF" />
                 </Style>
               </ContentPresenter.Resources>
@@ -157,6 +165,8 @@
   <Style x:Key="GhostButton.Light" TargetType="Button">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Padding" Value="32,14" />
+    <Setter Property="FontSize" Value="15" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
@@ -165,14 +175,14 @@
                   BorderBrush="#33000000"
                   BorderThickness="2"
                   CornerRadius="6"
-                  Padding="32,14">
+                  Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center"
                               VerticalAlignment="Center">
               <ContentPresenter.Resources>
                 <Style TargetType="TextBlock">
                   <Setter Property="FontFamily" Value="{StaticResource InterFont}" />
                   <Setter Property="FontWeight" Value="Bold" />
-                  <Setter Property="FontSize" Value="15" />
+                  <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=Button}}" />
                   <Setter Property="Foreground" Value="#333333" />
                 </Style>
               </ContentPresenter.Resources>

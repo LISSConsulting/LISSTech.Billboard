@@ -121,15 +121,23 @@
           </Grid.RowDefinitions>
 
           <!-- Body -->
-          <StackPanel x:Name="BodyPanel" Grid.Row="0" Margin="32,28,32,16"
-                      VerticalAlignment="Top">
+          <!-- Grid (not StackPanel): when the window hits its height limit the message row
+               shrinks and scrolls, so the title, input and buttons stay visible. -->
+          <Grid x:Name="BodyPanel" Grid.Row="0" Margin="32,28,32,16"
+                VerticalAlignment="Top">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="*" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
             <TextBlock x:Name="TitleBlock"
+                       Grid.Row="0"
                        Style="{StaticResource ToastTitle}"
                        TextWrapping="Wrap" />
 
             <FlowDocumentScrollViewer x:Name="MessageViewer"
+                                      Grid.Row="1"
                                       Margin="0,16,0,0"
-                                      MaxHeight="350"
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled"
                                       IsToolBarVisible="False"
@@ -138,6 +146,7 @@
                                       Padding="0" />
 
             <StackPanel x:Name="InputPanel"
+                        Grid.Row="2"
                         Margin="0,22,0,0"
                         Visibility="Collapsed">
               <TextBlock x:Name="InputLabel"
@@ -174,7 +183,7 @@
                          Text="A response is required."
                          Visibility="Collapsed" />
             </StackPanel>
-          </StackPanel>
+          </Grid>
 
           <!-- Context footer (own row, no overlap) -->
           <TextBlock x:Name="ContextFooter"

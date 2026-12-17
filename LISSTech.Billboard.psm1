@@ -122,11 +122,16 @@ function New-BillboardNotification {
         # Header / identity options.
         [string]$HeaderLabel,
 
+        [string]$FooterText,
+
         [switch]$BrandBadge,
 
         [string]$AppIconPath,
 
         # Toast-only options (ignored for modal notifications).
+        [ValidateSet('Stacked', 'Compact')]
+        [string]$ButtonLayout,
+
         [ValidateRange(240, 1200)]
         [int]$Width,
 
@@ -179,11 +184,17 @@ function New-BillboardNotification {
     if ($PSBoundParameters.ContainsKey('HeaderLabel') -and $HeaderLabel) {
         $config.GetType().GetProperty('HeaderLabel').SetValue($config, $HeaderLabel)
     }
+    if ($PSBoundParameters.ContainsKey('FooterText') -and $FooterText) {
+        $config.GetType().GetProperty('FooterText').SetValue($config, $FooterText)
+    }
     if ($BrandBadge) {
         $config.GetType().GetProperty('BrandBadge').SetValue($config, $true)
     }
     if ($PSBoundParameters.ContainsKey('AppIconPath') -and $AppIconPath) {
         $config.GetType().GetProperty('AppIconPath').SetValue($config, $AppIconPath)
+    }
+    if ($PSBoundParameters.ContainsKey('ButtonLayout')) {
+        $config.GetType().GetProperty('ButtonLayout').SetValue($config, [LISSTech.Billboard.Models.ToastButtonLayout]::$ButtonLayout)
     }
     if ($PSBoundParameters.ContainsKey('Width')) {
         $config.GetType().GetProperty('Width').SetValue($config, $Width)
@@ -400,9 +411,15 @@ function ConvertTo-CliArgs {
     if ($Config.HeaderLabel) {
         $cliArgs.Add('--header-label'); $cliArgs.Add($Config.HeaderLabel)
     }
+    if ($Config.FooterText) {
+        $cliArgs.Add('--footer-text'); $cliArgs.Add($Config.FooterText)
+    }
     if ($Config.BrandBadge) { $cliArgs.Add('--brand-badge') }
     if ($Config.AppIconPath) {
         $cliArgs.Add('--app-icon'); $cliArgs.Add($Config.AppIconPath)
+    }
+    if ($Config.ButtonLayout -ne [LISSTech.Billboard.Models.ToastButtonLayout]::Stacked) {
+        $cliArgs.Add('--button-layout'); $cliArgs.Add($Config.ButtonLayout.ToString().ToLower())
     }
     if ($Config.Width -ne [LISSTech.Billboard.Models.BillboardConfig]::DefaultToastWidth) {
         $cliArgs.Add('--width'); $cliArgs.Add($Config.Width.ToString())

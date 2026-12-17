@@ -207,6 +207,7 @@ These options apply to the non-modal toast only and are ignored for modals. Ever
 
 | Parameter / CLI flag | Default | Effect |
 |---|---|---|
+| `-ButtonLayout Stacked\|Compact` / `--button-layout` | `Stacked` | `Compact` uses sentence-case, ~32 px buttons: the primary button gets a full-width row and the rest sit side by side below it (or everything shares one row when it fits). |
 | `-Width <int>` / `--width` | `420` | Toast width in DIPs (240–1200). |
 | `-ShowInTaskbar` / `--show-in-taskbar` | off | Gives the toast a taskbar button (titled with the notification title). The toast still never takes focus. |
 | `-FlashTaskbar` / `--flash-taskbar` | off | Flashes the taskbar button four times (`FLASHW_TRAY`), then leaves it highlighted, when the toast appears and once more when `-TopmostFrom` is reached. Never flashes repeatedly. Needs `-ShowInTaskbar` to be visible; a click on the toast stops the flash. |
@@ -215,6 +216,8 @@ These options apply to the non-modal toast only and are ignored for modals. Ever
 | `-Monitor Primary\|Foreground` / `--monitor` | `Primary` | `Foreground` places the toast bottom-right on the monitor holding the foreground window (primary if there is none). |
 | `-CountdownTo <DateTime>` / `--countdown-to <iso>` | none | `{remaining}` in the message is rendered as `m:ss` and refreshed live. At the target the toast stays and shows `0:00`; the calling script decides what happens next. |
 | `-TopmostFrom <DateTime>` / `--topmost-from <iso>` | none | Sets topmost at that instant (for example T-2 minutes), superseding a pending `-TopmostSeconds` release. A time already in the past makes the toast topmost immediately. |
+
+Header and identity options (toast and modal): `-HeaderLabel <text>` replaces the type label (for example `LISS Technologies`), `-FooterText <text>` replaces the footer line (default: "Sent by <brand>. Contact <brand> support ..."), `-BrandBadge` shows the brand logo in the header badge instead of the type glyph, and `-AppIconPath <path>` sets a custom `.ico`/`.png` for the window and taskbar icon (default: the built-in LISS mark). Toasts no longer show the dimmed header logo; modals keep it unless `-BrandBadge` is set. A toast grows to fit its content up to the work-area height; the message scrolls only when it still does not fit, and the buttons stay visible.
 
 `DateTime` values without a time zone are local time. On the command line and in JSON, use ISO-8601 (`2026-12-18T09:55:00-05:00`, or `...Z`). The ✕ button still returns the normal `Dismissed` result.
 

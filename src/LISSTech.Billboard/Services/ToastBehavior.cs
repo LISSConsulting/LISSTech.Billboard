@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using LISSTech.Billboard.Models;
 
@@ -119,6 +120,55 @@ internal static class ToastBehavior
     public static bool ShouldReleaseOnForeground(
         bool releaseOnForeground, bool raised, uint foregroundProcessId, uint ownProcessId) =>
         releaseOnForeground && !raised && foregroundProcessId != 0 && foregroundProcessId != ownProcessId;
+
+    /// <summary>
+    /// Compact button rows. All buttons share one row when they fit; otherwise the primary button
+    /// gets its own full-width row and the others pack left to right below it.
+    /// </summary>
+    public static IReadOnlyList<int[]> PlanCompactRows(
+        IReadOnlyList<double> widths, int primaryIndex, double available, double gap)
+    {
+        var rows = new List<int[]>();
+        var count = widths.Count;
+        if (count == 0)
+            return rows;
+
+        double total = gap * (count - 1);
+        foreach (var width in widths)
+            total += width;
+        if (total <= available)
+        {
+            var all = new int[count];
+            for (var i = 0; i < count; i++)
+                all[i] = i;
+            rows.Add(all);
+            return rows;
+        }
+
+        var hasPrimary = primaryIndex >= 0 && primaryIndex < count;
+        if (hasPrimary)
+            rows.Add(new[] { primaryIndex });
+
+        var current = new List<int>();
+        double used = 0;
+        for (var i = 0; i < count; i++)
+        {
+            if (hasPrimary && i == primaryIndex)
+                continue;
+            var needed = current.Count == 0 ? widths[i] : used + gap + widths[i];
+            if (current.Count > 0 && needed > available)
+            {
+                rows.Add(current.ToArray());
+                current.Clear();
+                needed = widths[i];
+            }
+            current.Add(i);
+            used = needed;
+        }
+        if (current.Count > 0)
+            rows.Add(current.ToArray());
+        return rows;
+    }
 
     /// <summary>Bottom-right anchored position inside a work area, in one consistent unit.</summary>
     public static (double Left, double Top) BottomRight(

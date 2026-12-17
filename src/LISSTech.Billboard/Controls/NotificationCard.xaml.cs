@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -101,7 +102,9 @@ public partial class NotificationCard : UserControl
         ApplyIllustration(config, theme, contrast);
         ApplyMspLogo(config.Branding?.Logo);
 
-        ContextFooter.Text = GetDefaultBrand(config.Type, config.Branding?.Name, IsModal);
+        ContextFooter.Text = !string.IsNullOrWhiteSpace(config.FooterText)
+            ? config.FooterText
+            : GetDefaultBrand(config.Type, config.Branding?.Name, IsModal);
         ContextFooter.Foreground = FindBrush($"Text.Body.{theme}");
         ContextFooter.FlowDirection = FlowDirection.LeftToRight;
         ContextFooter.TextAlignment = TextAlignment.Left;
@@ -120,7 +123,9 @@ public partial class NotificationCard : UserControl
         // Brand badge: the logo replaces the type glyph on the left, and the dimmed header logo goes away.
         BadgeIcon.Visibility = config.BrandBadge ? Visibility.Collapsed : Visibility.Visible;
         BadgeLogo.Visibility = config.BrandBadge ? Visibility.Visible : Visibility.Collapsed;
-        MspLogoImage.Visibility = config.BrandBadge ? Visibility.Collapsed : Visibility.Visible;
+        // The dimmed header logo has no function; toasts drop it, modals keep it unless the badge shows the brand.
+        MspLogoImage.Visibility = (config.BrandBadge || !IsModal) ? Visibility.Collapsed : Visibility.Visible;
+        MessageViewer.MaxHeight = IsModal ? 350 : double.PositiveInfinity;
         if (config.BrandBadge)
             Badge.Background = Brushes.Transparent;
 
@@ -482,6 +487,12 @@ public partial class NotificationCard : UserControl
         ButtonPanel.ColumnDefinitions.Clear();
         ButtonPanel.RowDefinitions.Clear();
 
+        if (!IsModal && config.ButtonLayout == ToastButtonLayout.Compact)
+        {
+            GenerateCompactButtons(config, theme);
+            return;
+        }
+
         bool horizontal = IsModal && config.Buttons.Count <= 2
                           && IllustrationPanel.Visibility == Visibility.Visible;
 
@@ -511,12 +522,52 @@ public partial class NotificationCard : UserControl
         }
     }
 
-    private Button CreateStyledButton(ButtonDefinition btnDef, int index, string theme)
+    private void GenerateCompactButtons(BillboardConfig config, string theme)
+    {
+        const double gap = 8;
+        var buttons = new List<Button>();
+        var widths = new List<double>();
+        var primaryIndex = -1;
+        for (var i = 0; i < config.Buttons.Count; i++)
+        {
+            var button = CreateStyledButton(config.Buttons[i], i, theme, compact: true);
+            button.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            buttons.Add(button);
+            widths.Add(button.DesiredSize.Width);
+            if (primaryIndex < 0 && config.Buttons[i].Style == ButtonStyle.Primary)
+                primaryIndex = i;
+        }
+
+        // ButtonPanel has 32 px side margins; the card border takes 2 px per side.
+        var available = config.Width - 64 - 4;
+        var rows = ToastBehavior.PlanCompactRows(widths, primaryIndex, available, gap);
+        for (var r = 0; r < rows.Count; r++)
+        {
+            ButtonPanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var rowGrid = new Grid { Margin = new Thickness(0, r > 0 ? gap : 0, 0, 0) };
+            for (var c = 0; c < rows[r].Length; c++)
+            {
+                // Weight columns by label width so a long label never gets clipped by an equal split.
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition
+                {
+                    Width = new GridLength(Math.Max(1, widths[rows[r][c]]), GridUnitType.Star)
+                });
+                var button = buttons[rows[r][c]];
+                button.Margin = new Thickness(c > 0 ? gap : 0, 0, 0, 0);
+                Grid.SetColumn(button, c);
+                rowGrid.Children.Add(button);
+            }
+            Grid.SetRow(rowGrid, r);
+            ButtonPanel.Children.Add(rowGrid);
+        }
+    }
+
+    private Button CreateStyledButton(ButtonDefinition btnDef, int index, string theme, bool compact = false)
     {
         var direction = TextDirectionService.GetFlowDirection(btnDef.Label);
         var button = new Button
         {
-            Content = direction == FlowDirection.RightToLeft
+            Content = direction == FlowDirection.RightToLeft || compact
                 ? btnDef.Label
                 : btnDef.Label.ToUpperInvariant(),
             Tag = index,
@@ -561,6 +612,12 @@ public partial class NotificationCard : UserControl
             button.Style = (Style)FindResource(styleKey);
         }
 
+        if (compact)
+        {
+            button.Padding = new Thickness(14, 6, 14, 6);
+            button.FontSize = 13;
+        }
+
         button.Click += OnButtonClick;
         return button;
     }
@@ -570,6 +627,8 @@ public partial class NotificationCard : UserControl
         var style = new Style(typeof(Button));
         style.Setters.Add(new Setter(HorizontalAlignmentProperty, HorizontalAlignment.Stretch));
         style.Setters.Add(new Setter(CursorProperty, Cursors.Hand));
+        style.Setters.Add(new Setter(PaddingProperty, new Thickness(32, 14, 32, 14)));
+        style.Setters.Add(new Setter(FontSizeProperty, 15.0));
 
         var template = new ControlTemplate(typeof(Button));
         var borderFactory = new FrameworkElementFactory(typeof(Border));
@@ -578,7 +637,7 @@ public partial class NotificationCard : UserControl
         borderFactory.SetValue(Border.BorderBrushProperty, border);
         borderFactory.SetValue(Border.BorderThicknessProperty, new Thickness(2));
         borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
-        borderFactory.SetValue(Border.PaddingProperty, new Thickness(32, 14, 32, 14));
+        borderFactory.SetValue(Border.PaddingProperty, new TemplateBindingExtension(PaddingProperty));
 
         var contentFactory = new FrameworkElementFactory(typeof(ContentPresenter));
         contentFactory.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
@@ -588,7 +647,7 @@ public partial class NotificationCard : UserControl
         var font = TryFindResource("InterFont") as FontFamily ?? new FontFamily("Segoe UI");
         borderFactory.SetValue(TextElement.FontFamilyProperty, font);
         borderFactory.SetValue(TextElement.FontWeightProperty, FontWeights.Bold);
-        borderFactory.SetValue(TextElement.FontSizeProperty, 15.0);
+        borderFactory.SetBinding(TextElement.FontSizeProperty, new System.Windows.Data.Binding("FontSize") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
         // Use dark text on light accent colors for WCAG contrast (ITU-R BT.601 luminance)
         var bgColor = bg.Color;
         var luminance = 0.299 * bgColor.R + 0.587 * bgColor.G + 0.114 * bgColor.B;
