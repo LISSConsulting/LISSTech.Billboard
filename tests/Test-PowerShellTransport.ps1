@@ -61,6 +61,45 @@ try {
 
     Write-Host 'Passed: explicit zero timeout survives the PowerShell-to-host transport.'
 
+    $countdownTo = [DateTime]::new(2026, 12, 18, 9, 55, 0, [DateTimeKind]::Local)
+    $topmostFrom = [DateTime]::new(2026, 12, 18, 9, 53, 0, [DateTimeKind]::Unspecified)
+    $toast = New-BillboardNotification `
+        -Type Warn `
+        -Title 'Restart soon' `
+        -Message 'Restarting in **{remaining}**.' `
+        -Width 380 `
+        -ShowInTaskbar `
+        -FlashTaskbar `
+        -TopmostSeconds 30 `
+        -ReleaseTopmostOnForeground `
+        -Monitor Foreground `
+        -CountdownTo $countdownTo `
+        -TopmostFrom $topmostFrom
+
+    $toastArgs = @(& $module {
+        param($Config)
+        ConvertTo-CliArgs $Config
+    } $toast)
+    $roundTripped = [LISSTech.Billboard.Services.CliParser]::Parse([string[]]$toastArgs)
+    if ($roundTripped.Width -ne 380 -or -not $roundTripped.ShowInTaskbar -or -not $roundTripped.FlashTaskbar `
+        -or $roundTripped.TopmostSeconds -ne 30 -or -not $roundTripped.ReleaseTopmostOnForeground `
+        -or $roundTripped.Monitor -ne [LISSTech.Billboard.Models.ToastMonitor]::Foreground `
+        -or $roundTripped.CountdownTo.ToUniversalTime() -ne $countdownTo.ToUniversalTime() `
+        -or $roundTripped.TopmostFrom.ToUniversalTime() -ne $topmostFrom.ToUniversalTime()) {
+        throw "Toast options did not survive ConvertTo-CliArgs -> CliParser: $($toastArgs -join ' ')"
+    }
+
+    $plain = New-BillboardNotification -Type Info -Title 'Plain' -Message 'Defaults'
+    $plainArgs = @(& $module {
+        param($Config)
+        ConvertTo-CliArgs $Config
+    } $plain)
+    if ($plainArgs -match '^--(width|show-in-taskbar|flash-taskbar|topmost-seconds|release-topmost-on-foreground|monitor|countdown-to|topmost-from)$') {
+        throw "Default notification emitted toast option flags: $($plainArgs -join ' ')"
+    }
+
+    Write-Host 'Passed: toast options round-trip through the PowerShell-to-host transport; defaults emit nothing.'
+
     $pipeName = "LISSTech.Billboard.Test.$([guid]::NewGuid().ToString('N'))"
     $expectedJson = '{"button":"Thanks, Marcin!","value":"dismissed","index":0,"dismissed":false,"timeout":false}'
     $serverTask = [DelayedBillboardPipeServer]::WriteAfterDelayAsync($pipeName, $expectedJson, 250)

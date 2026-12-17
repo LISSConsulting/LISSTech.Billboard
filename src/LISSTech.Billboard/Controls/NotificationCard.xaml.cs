@@ -432,6 +432,9 @@ public partial class NotificationCard : UserControl
             : Visibility.Collapsed;
     }
 
+    /// <summary>Re-renders the message body (used for live countdown text).</summary>
+    public void SetMessage(string message) => ApplyMessage(message, Theme.ToString());
+
     private void ApplyMessage(string message, string theme)
     {
         var direction = TextDirectionService.GetFlowDirection(message);

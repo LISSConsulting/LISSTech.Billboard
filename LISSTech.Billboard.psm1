@@ -117,7 +117,27 @@ function New-BillboardNotification {
 
         [switch]$Modal,
 
-        [string]$Illustration
+        [string]$Illustration,
+
+        # Toast-only options (ignored for modal notifications).
+        [ValidateRange(240, 1200)]
+        [int]$Width,
+
+        [switch]$ShowInTaskbar,
+
+        [switch]$FlashTaskbar,
+
+        [ValidateRange(-1, [int]::MaxValue)]
+        [int]$TopmostSeconds,
+
+        [switch]$ReleaseTopmostOnForeground,
+
+        [ValidateSet('Primary', 'Foreground')]
+        [string]$Monitor,
+
+        [DateTime]$CountdownTo,
+
+        [DateTime]$TopmostFrom
     )
 
     $buttonList = [System.Collections.Generic.List[LISSTech.Billboard.Models.ButtonDefinition]]::new()
@@ -147,6 +167,31 @@ function New-BillboardNotification {
 
     if ($PSBoundParameters.ContainsKey('Illustration') -and $Illustration) {
         $config.GetType().GetProperty('Illustration').SetValue($config, $Illustration)
+    }
+
+    if ($PSBoundParameters.ContainsKey('Width')) {
+        $config.GetType().GetProperty('Width').SetValue($config, $Width)
+    }
+    if ($ShowInTaskbar) {
+        $config.GetType().GetProperty('ShowInTaskbar').SetValue($config, $true)
+    }
+    if ($FlashTaskbar) {
+        $config.GetType().GetProperty('FlashTaskbar').SetValue($config, $true)
+    }
+    if ($PSBoundParameters.ContainsKey('TopmostSeconds')) {
+        $config.GetType().GetProperty('TopmostSeconds').SetValue($config, $TopmostSeconds)
+    }
+    if ($ReleaseTopmostOnForeground) {
+        $config.GetType().GetProperty('ReleaseTopmostOnForeground').SetValue($config, $true)
+    }
+    if ($PSBoundParameters.ContainsKey('Monitor')) {
+        $config.GetType().GetProperty('Monitor').SetValue($config, [LISSTech.Billboard.Models.ToastMonitor]::$Monitor)
+    }
+    if ($PSBoundParameters.ContainsKey('CountdownTo')) {
+        $config.GetType().GetProperty('CountdownTo').SetValue($config, [Nullable[DateTime]]$CountdownTo)
+    }
+    if ($PSBoundParameters.ContainsKey('TopmostFrom')) {
+        $config.GetType().GetProperty('TopmostFrom').SetValue($config, [Nullable[DateTime]]$TopmostFrom)
     }
 
     return $config
@@ -301,6 +346,14 @@ function ConvertTo-DeferTimeSpan {
     throw "Invalid defer duration '$Duration'. Use format: 30m, 1h, 4h, 1d, 7d."
 }
 
+function ConvertTo-BillboardInstant {
+    [OutputType([string])]
+    param([Parameter(Mandatory)][DateTime]$Value)
+
+    # Unspecified-kind values are local wall-clock times; ToUniversalTime treats them as such.
+    return $Value.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'", [System.Globalization.CultureInfo]::InvariantCulture)
+}
+
 function ConvertTo-CliArgs {
     [OutputType([string[]])]
     param([Parameter(Mandatory)][LISSTech.Billboard.Models.BillboardConfig]$Config)
@@ -327,6 +380,24 @@ function ConvertTo-CliArgs {
     }
     if ($Config.Illustration) {
         $cliArgs.Add('--illustration'); $cliArgs.Add($Config.Illustration)
+    }
+    if ($Config.Width -ne [LISSTech.Billboard.Models.BillboardConfig]::DefaultToastWidth) {
+        $cliArgs.Add('--width'); $cliArgs.Add($Config.Width.ToString())
+    }
+    if ($Config.ShowInTaskbar) { $cliArgs.Add('--show-in-taskbar') }
+    if ($Config.FlashTaskbar) { $cliArgs.Add('--flash-taskbar') }
+    if ($Config.TopmostSeconds -ne -1) {
+        $cliArgs.Add('--topmost-seconds'); $cliArgs.Add($Config.TopmostSeconds.ToString())
+    }
+    if ($Config.ReleaseTopmostOnForeground) { $cliArgs.Add('--release-topmost-on-foreground') }
+    if ($Config.Monitor -ne [LISSTech.Billboard.Models.ToastMonitor]::Primary) {
+        $cliArgs.Add('--monitor'); $cliArgs.Add($Config.Monitor.ToString().ToLower())
+    }
+    if ($null -ne $Config.CountdownTo) {
+        $cliArgs.Add('--countdown-to'); $cliArgs.Add((ConvertTo-BillboardInstant $Config.CountdownTo))
+    }
+    if ($null -ne $Config.TopmostFrom) {
+        $cliArgs.Add('--topmost-from'); $cliArgs.Add((ConvertTo-BillboardInstant $Config.TopmostFrom))
     }
     if ($Config.Input) {
         $cliArgs.Add('--input-label'); $cliArgs.Add($Config.Input.Label)

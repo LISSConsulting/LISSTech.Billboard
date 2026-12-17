@@ -1,6 +1,6 @@
 @{
     RootModule        = 'LISSTech.Billboard.psm1'
-    ModuleVersion     = '26.267.2'
+    ModuleVersion     = '26.351.0'
     GUID              = 'f3a7c2e1-8b4d-4f6a-9c5e-1d2b3a4f5e6c'
     Author            = 'LISS Consulting, Corp.'
     CompanyName       = 'LISS Consulting, Corp.'
@@ -40,7 +40,7 @@
             Tags         = @('Windows', 'WPF', 'Notification', 'Toast', 'Modal', 'Endpoint', 'RMM', 'MDM', 'MSP', 'ServiceUI', 'Branding', 'DarkMode')
             LicenseUri   = 'https://github.com/LISSConsulting/LISSTech.Billboard/blob/trunk/LICENSE'
             ProjectUri   = 'https://github.com/LISSConsulting/LISSTech.Billboard'
-            ReleaseNotes = 'Fixes Request-Billboard -AsUser for notifications without automatic dismissal by waiting for the named-pipe response without the previous 300-second deadline. Timed notifications use their configured timeout plus launch grace.'
+            ReleaseNotes = 'Adds optional toast options: -Width, -ShowInTaskbar, -FlashTaskbar, -TopmostSeconds, -ReleaseTopmostOnForeground, -Monitor Foreground, -CountdownTo with a live {remaining} placeholder, and -TopmostFrom. Defaults keep the existing toast behavior.'
         }
     }
 }
