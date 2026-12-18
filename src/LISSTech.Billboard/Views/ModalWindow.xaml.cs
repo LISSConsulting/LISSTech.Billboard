@@ -67,7 +67,7 @@ public partial class ModalWindow : Window
 
         Card.ButtonClicked += (_, e) =>
         {
-            _result = BillboardResult.FromButton(e.Button, e.Index, Card.InputText);
+            _result = BillboardResult.FromButton(e.Button, e.Index, Card.InputText, Card.RestartAt);
             AnimateOut();
         };
 
@@ -97,13 +97,22 @@ public partial class ModalWindow : Window
             ShowScrim(work);
             SourceInitialized += (_, _) =>
                 NativeFrame.Apply(new System.Windows.Interop.WindowInteropHelper(this).Handle, _frameBorder);
+            // Centre until the first frame; later size changes (an inline message wrapping) grow the dialog
+            // downwards instead of making it jump, and only keep its bottom edge on screen.
+            var shown = false;
             SizeChanged += (_, _) =>
             {
                 Left = work.Left + (work.Width - ActualWidth) / 2;
-                Top = work.Top + (work.Height - ActualHeight) / 2;
+                Top = shown
+                    ? Math.Max(work.Top, Math.Min(Top, work.Bottom - ActualHeight))
+                    : work.Top + (work.Height - ActualHeight) / 2;
             };
             Closed += (_, _) => _scrim?.Close();
-            ContentRendered += (_, _) => _timer?.Start();
+            ContentRendered += (_, _) =>
+            {
+                shown = true;
+                _timer?.Start();
+            };
         }
         else
         {

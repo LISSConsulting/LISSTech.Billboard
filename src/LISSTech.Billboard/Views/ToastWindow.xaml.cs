@@ -92,7 +92,7 @@ public partial class ToastWindow : Window
 
         Card.ButtonClicked += (_, e) =>
         {
-            _result = BillboardResult.FromButton(e.Button, e.Index, Card.InputText);
+            _result = BillboardResult.FromButton(e.Button, e.Index, Card.InputText, Card.RestartAt);
             AnimateOut();
         };
 

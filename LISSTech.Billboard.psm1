@@ -67,7 +67,25 @@ function New-BillboardInput {
         [switch]$Multiline,
 
         [ValidateRange(1, 10000)]
-        [int]$MaxLength = 1024
+        [int]$MaxLength = 1024,
+
+        # Text (default) or RestartTime: a day and time validated live as the user types (Modern design).
+        # A RestartTime result carries RestartAt: the parsed time, ISO 8601 local.
+        [Alias('InputKind')]
+        [ValidateSet('Text', 'RestartTime')]
+        [string]$Kind = 'Text',
+
+        # RestartTime: earliest time, minutes from now.
+        [ValidateRange(0, 1440)]
+        [int]$MinLeadMinutes = 15,
+
+        # RestartTime: latest time, days from now (to the end of that day).
+        [ValidateRange(1, 60)]
+        [int]$MaxDays = 7,
+
+        # RestartTime: hour (0-23) of the suggested time when no DefaultValue is given.
+        [ValidateRange(0, 23)]
+        [int]$DefaultHour = 20
     )
 
     if ($PSBoundParameters.ContainsKey('DefaultValue') -and $DefaultValue.Length -gt $MaxLength) {
@@ -79,6 +97,10 @@ function New-BillboardInput {
     $definition.GetType().GetProperty('Required').SetValue($definition, [bool]$Required)
     $definition.GetType().GetProperty('Multiline').SetValue($definition, [bool]$Multiline)
     $definition.GetType().GetProperty('MaxLength').SetValue($definition, $MaxLength)
+    $definition.GetType().GetProperty('Kind').SetValue($definition, [LISSTech.Billboard.Models.InputKind]$Kind)
+    $definition.GetType().GetProperty('MinLeadMinutes').SetValue($definition, $MinLeadMinutes)
+    $definition.GetType().GetProperty('MaxDays').SetValue($definition, $MaxDays)
+    $definition.GetType().GetProperty('DefaultHour').SetValue($definition, $DefaultHour)
     if ($PSBoundParameters.ContainsKey('Placeholder')) {
         $definition.GetType().GetProperty('Placeholder').SetValue($definition, $Placeholder)
     }
@@ -490,6 +512,12 @@ function ConvertTo-CliArgs {
         if ($Config.Input.Required) { $cliArgs.Add('--input-required') }
         if ($Config.Input.Multiline) { $cliArgs.Add('--input-multiline') }
         $cliArgs.Add('--input-max-length'); $cliArgs.Add($Config.Input.MaxLength.ToString())
+        if ([string]$Config.Input.Kind -ne 'Text') {
+            $cliArgs.Add('--input-kind'); $cliArgs.Add(([string]$Config.Input.Kind).ToLowerInvariant())
+            $cliArgs.Add('--input-min-lead-minutes'); $cliArgs.Add($Config.Input.MinLeadMinutes.ToString())
+            $cliArgs.Add('--input-max-days'); $cliArgs.Add($Config.Input.MaxDays.ToString())
+            $cliArgs.Add('--input-default-hour'); $cliArgs.Add($Config.Input.DefaultHour.ToString())
+        }
     }
     $pipeName = $Config.GetType().GetProperty('PipeName', [System.Reflection.BindingFlags]'NonPublic,Instance').GetValue($Config)
     if ($pipeName) {

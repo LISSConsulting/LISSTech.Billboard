@@ -78,6 +78,10 @@ public static class CliParser
               --input-required     Require a non-blank response
               --input-multiline    Use a multiline text input
               --input-max-length <n> Character limit (1-10000; default 1024)
+              --input-kind <kind>  text (default) or restarttime: validates a day and time inline (modern; needs --modal)
+              --input-min-lead-minutes <n> Earliest restart time, minutes from now (restarttime; default 15)
+              --input-max-days <n> Latest restart time, days from now (restarttime; default 7)
+              --input-default-hour <h> Hour (0-23) of the suggested time when no default is given (restarttime; default 20)
               --header-label <text> Header text replacing the type label (e.g. "LISS Technologies")
               --footer-text <text> Footer line replacing the default "Sent by ... Contact ..." text
               --brand-badge        Show the brand logo in the header badge instead of the type glyph
@@ -213,6 +217,10 @@ public static class CliParser
         var inputRequired = false;
         var inputMultiline = false;
         var inputMaxLength = 1024;
+        var inputKind = InputKind.Text;
+        var inputMinLead = RestartTimeParser.DefaultMinLeadMinutes;
+        var inputMaxDays = RestartTimeParser.DefaultMaxDays;
+        var inputDefaultHour = RestartTimeParser.DefaultHour;
         string? headerLabel = null;
         string? footerText = null;
         var brandBadge = false;
@@ -345,6 +353,14 @@ public static class CliParser
                 if (inputProp.TryGetProperty("MaxLength", out var maxLengthProp) ||
                     inputProp.TryGetProperty("maxLength", out maxLengthProp))
                     inputMaxLength = maxLengthProp.GetInt32();
+                if (inputProp.TryGetProperty("Kind", out var kindProp) || inputProp.TryGetProperty("kind", out kindProp))
+                    inputKind = ParseEnum<InputKind>(kindProp.GetString()!, "input kind");
+                if (inputProp.TryGetProperty("MinLeadMinutes", out var leadProp) || inputProp.TryGetProperty("minLeadMinutes", out leadProp))
+                    inputMinLead = leadProp.GetInt32();
+                if (inputProp.TryGetProperty("MaxDays", out var daysProp) || inputProp.TryGetProperty("maxDays", out daysProp))
+                    inputMaxDays = daysProp.GetInt32();
+                if (inputProp.TryGetProperty("DefaultHour", out var hourProp) || inputProp.TryGetProperty("defaultHour", out hourProp))
+                    inputDefaultHour = hourProp.GetInt32();
             }
 
 
@@ -478,6 +494,29 @@ public static class CliParser
             inputSpecified = true;
             inputMultiline = true;
         }
+        if (flags.TryGetValue("input-kind", out var inputKindStr) && inputKindStr != null)
+        {
+            inputSpecified = true;
+            inputKind = ParseEnum<InputKind>(inputKindStr, "input kind");
+        }
+        if (flags.TryGetValue("input-min-lead-minutes", out var leadStr) && leadStr != null)
+        {
+            inputSpecified = true;
+            if (!int.TryParse(leadStr, out inputMinLead))
+                throw new ArgumentException("--input-min-lead-minutes must be a valid integer.");
+        }
+        if (flags.TryGetValue("input-max-days", out var daysStr) && daysStr != null)
+        {
+            inputSpecified = true;
+            if (!int.TryParse(daysStr, out inputMaxDays))
+                throw new ArgumentException("--input-max-days must be a valid integer.");
+        }
+        if (flags.TryGetValue("input-default-hour", out var hourStr) && hourStr != null)
+        {
+            inputSpecified = true;
+            if (!int.TryParse(hourStr, out inputDefaultHour))
+                throw new ArgumentException("--input-default-hour must be a valid integer.");
+        }
         if (flags.TryGetValue("input-max-length", out var inputMaxLengthStr) &&
             inputMaxLengthStr != null)
         {
@@ -546,6 +585,19 @@ public static class CliParser
                 throw new ArgumentException("Input max length must be between 1 and 10000.");
             if ((inputDefault?.Length ?? 0) > inputMaxLength)
                 throw new ArgumentException("Input default value exceeds its max length.");
+            if (inputKind == InputKind.RestartTime)
+            {
+                if (design != BillboardDesign.Modern)
+                    throw new ArgumentException("A restarttime input needs --design Modern.");
+                if (inputMultiline)
+                    throw new ArgumentException("A restarttime input cannot be multiline.");
+                if (inputMinLead < 0 || inputMinLead > 1440)
+                    throw new ArgumentException("Input min lead minutes must be between 0 and 1440.");
+                if (inputMaxDays < 1 || inputMaxDays > 60)
+                    throw new ArgumentException("Input max days must be between 1 and 60.");
+                if (inputDefaultHour < 0 || inputDefaultHour > 23)
+                    throw new ArgumentException("Input default hour must be between 0 and 23.");
+            }
 
             input = new InputDefinition
             {
@@ -554,7 +606,11 @@ public static class CliParser
                 DefaultValue = inputDefault,
                 Required = inputRequired,
                 Multiline = inputMultiline,
-                MaxLength = inputMaxLength
+                MaxLength = inputMaxLength,
+                Kind = inputKind,
+                MinLeadMinutes = inputMinLead,
+                MaxDays = inputMaxDays,
+                DefaultHour = inputDefaultHour
             };
         }
 

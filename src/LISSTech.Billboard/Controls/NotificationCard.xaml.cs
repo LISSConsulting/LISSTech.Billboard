@@ -44,6 +44,8 @@ public partial class NotificationCard : UserControl, IBillboardCard
         set => SetValue(ThemeProperty, value);
     }
 
+    public string? RestartAt => null;
+
     public string? InputText => Config?.Input == null ? null : InputBox.Text;
 
     public event EventHandler<ButtonClickedEventArgs>? ButtonClicked;

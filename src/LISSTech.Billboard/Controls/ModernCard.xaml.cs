@@ -23,6 +23,10 @@ public partial class ModernCard : UserControl, IBillboardCard
 
     private BillboardConfig? _config;
     private ModernPalette? _palette;
+    private Brush? _mutedBrush;
+    private System.Windows.Threading.DispatcherTimer? _debounce;
+    private DateTime? _validWhen;
+
     private ThemeMode _theme = ThemeMode.Light;
 
     public event EventHandler<ButtonClickedEventArgs>? ButtonClicked;
@@ -70,6 +74,11 @@ public partial class ModernCard : UserControl, IBillboardCard
         }
     }
 
+    /// <summary>For a RestartTime input, the validated time as ISO 8601 local (null otherwise).</summary>
+    public string? RestartAt => IsRestartInput && _validWhen.HasValue ? RestartTimeParser.ToIsoLocal(_validWhen.Value) : null;
+
+    private bool IsRestartInput => IsModal && _config?.Input?.Kind == InputKind.RestartTime;
+
     public string? InputText => _config?.Input == null ? null : InputBox.Text;
 
     public void SetMessage(string message) => ApplyMessage(message);
@@ -86,6 +95,10 @@ public partial class ModernCard : UserControl, IBillboardCard
         var button = AllButtons().FirstOrDefault(b => b.Tag is int index && index == 0);
         if (button == null)
             return false;
+        if (IsRestartInput)
+            ValidateNow();        // Enter right after typing: do not wait for the debounce
+        if (!button.IsEnabled)
+            return true;          // an invalid time: the message is showing, Enter does nothing
         button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         return true;
     }
@@ -157,6 +170,7 @@ public partial class ModernCard : UserControl, IBillboardCard
         ApplyMessage(config.Message);
 
         // Hint / note
+        _mutedBrush = muted;
         SetMuted(HintBlock, config.Hint, muted);
         SetMuted(ModalNoteBlock, modal ? config.Note : null, muted);
         SetMuted(ToastNoteBlock, modal ? null : (config.Buttons.Count > 0 ? config.Note : null), muted);
@@ -167,6 +181,8 @@ public partial class ModernCard : UserControl, IBillboardCard
         ApplyVisual(config, palette);
         ApplyButtons(config, palette);
         ApplyFooter(config, modal, palette);
+        if (IsRestartInput)
+            ValidateNow();
     }
 
     private static void SetMuted(TextBlock block, string? value, Brush foreground)
@@ -352,7 +368,8 @@ public partial class ModernCard : UserControl, IBillboardCard
         InputBox.MaxHeight = input.Multiline ? 178 : 38;
         InputBox.Padding = input.Multiline ? new Thickness(11, 8, 11, 8) : new Thickness(11, 0, 11, 0);
         InputBox.VerticalContentAlignment = input.Multiline ? VerticalAlignment.Top : VerticalAlignment.Center;
-        InputBox.Text = input.DefaultValue ?? "";
+        InputBox.Text = input.DefaultValue ?? (input.Kind == InputKind.RestartTime
+            ? RestartTimeParser.SuggestText(DateTime.Now, input.DefaultHour) : "");
         InputBox.Foreground = Solid(palette.Title);
         InputBox.CaretBrush = Solid(palette.Title);
         InputBox.Background = Brushes.Transparent;   // the rounded frame behind it is the opaque surface
@@ -371,6 +388,75 @@ public partial class ModernCard : UserControl, IBillboardCard
         }
         InputValidation.Visibility = Visibility.Collapsed;
         InputPlaceholder.Visibility = InputBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        // A restart time is checked as it is typed. The feedback line keeps its height; an error that wraps
+        // to a second line grows the dialog downwards.
+        var restart = input.Kind == InputKind.RestartTime;
+        InputFeedback.Visibility = restart ? Visibility.Visible : Visibility.Collapsed;
+        InputFeedbackText.Text = "";
+        InputFeedbackCheck.Visibility = Visibility.Hidden;
+        InputFeedbackText.Foreground = Solid(palette.Body);
+        InputFeedbackCheck.Stroke = Solid(palette.Body);
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(InputFeedbackText, System.Windows.Automation.AutomationLiveSetting.Polite);
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(HintBlock, restart ? System.Windows.Automation.AutomationLiveSetting.Polite : System.Windows.Automation.AutomationLiveSetting.Off);
+        _validWhen = null;
+    }
+
+    // ── Restart-time validation ──────────────────────────────────────────────
+
+    /// <summary>Parses the box now: confirmation or error text, and the primary buttons enabled only when valid.</summary>
+    private void ValidateNow()
+    {
+        _debounce?.Stop();
+        if (!IsRestartInput || _config?.Input is not { } input || _palette == null)
+            return;
+
+        var now = DateTime.Now;
+        var text = InputBox.Text;
+        var empty = string.IsNullOrWhiteSpace(text);
+        var result = RestartTimeParser.Parse(text, now, input.MinLeadMinutes, input.MaxDays);
+        _validWhen = result.Ok ? result.When : null;
+
+        if (result.Ok)
+        {
+            InputFeedbackText.Text = TextFlow.Apply("Restarts " + RestartTimeParser.FormatWhen(result.When, now));
+            InputFeedbackCheck.Visibility = Visibility.Visible;
+            SetMuted(HintBlock, _config.Hint, _mutedBrush ?? Solid(_palette.Body));
+        }
+        else
+        {
+            InputFeedbackText.Text = "";
+            InputFeedbackCheck.Visibility = Visibility.Hidden;
+            if (empty)
+                SetMuted(HintBlock, _config.Hint, _mutedBrush ?? Solid(_palette.Body));   // nothing typed yet: no scolding
+            else
+            {
+                SetMuted(HintBlock, result.Error, Solid(_palette.Error));
+                HintBlock.FontWeight = FontWeights.SemiBold;
+                InputFrame.BorderBrush = Solid(_palette.Error);
+            }
+        }
+        if (result.Ok || empty)
+            HintBlock.FontWeight = FontWeights.Normal;
+        if (!InputBox.IsKeyboardFocused)
+            InputFrame.BorderBrush = Solid(!result.Ok && !empty ? _palette.Error : _palette.InputBorder);
+
+        foreach (var button in AllButtons())
+            if (button.Tag is int index && _config.Buttons[index].Style == ButtonStyle.Primary)
+                button.IsEnabled = result.Ok;
+    }
+
+    private void QueueValidation()
+    {
+        if (!IsRestartInput)
+            return;
+        if (_debounce == null)
+        {
+            _debounce = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _debounce.Tick += (_, _) => ValidateNow();
+        }
+        _debounce.Stop();
+        _debounce.Start();
     }
 
     private void ApplyButtons(BillboardConfig config, ModernPalette palette)
@@ -585,6 +671,15 @@ public partial class ModernCard : UserControl, IBillboardCard
             InputBox.Focus();
             return;
         }
+        if (IsRestartInput)
+        {
+            ValidateNow();     // the time is judged at the moment of the click, not at the last keystroke
+            if (_config.Buttons[index].Style == ButtonStyle.Primary && !_validWhen.HasValue)
+            {
+                InputBox.Focus();
+                return;
+            }
+        }
         ButtonClicked?.Invoke(this, new ButtonClickedEventArgs(_config.Buttons[index], index));
     }
 
@@ -614,7 +709,8 @@ public partial class ModernCard : UserControl, IBillboardCard
         if (_palette == null)
             return;
         var focused = InputBox.IsKeyboardFocused;
-        InputFrame.BorderBrush = Solid(focused ? _palette.FocusRing : _palette.InputBorder);
+        var invalid = IsRestartInput && !_validWhen.HasValue && !string.IsNullOrWhiteSpace(InputBox.Text);
+        InputFrame.BorderBrush = Solid(focused ? _palette.FocusRing : invalid ? _palette.Error : _palette.InputBorder);
         InputRing.BorderBrush = focused ? Solid(_palette.FocusRing) : null;
     }
 
@@ -625,6 +721,7 @@ public partial class ModernCard : UserControl, IBillboardCard
         InputPlaceholder.Visibility = InputBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (InputBox.Text.Length > 0)
             InputValidation.Visibility = Visibility.Collapsed;
+        QueueValidation();
     }
 
 }

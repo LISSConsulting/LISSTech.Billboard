@@ -165,6 +165,21 @@ New-BillboardNotification -Type Question -Title 'مطلوب رد' `
     -Theme StarryNight -Illustration 'https://example.com/art.png'
 ```
 
+#### Restart-time input (Modern)
+
+```powershell
+$when = New-BillboardInput -Label 'Restart time' -Kind RestartTime -MinLeadMinutes 15 -MaxDays 7 -DefaultHour 20
+New-BillboardNotification -Design Modern -Type Question -Title 'Time to restart' -Input $when `
+    -Message 'When would you like to restart?' `
+    -Buttons (New-BillboardButton 'Schedule restart' -Value schedule -Style Primary)
+```
+
+The box accepts `in 30 minutes`, `tonight 9 PM`, `tomorrow 7:30 AM`, `next tue 3:00pm`, `Saturday, 2pm`, `8:00 PM`
+and similar (local time). As the user types, a line under the box confirms the time ("Restarts tomorrow at
+7:30 AM") or explains the problem, and Primary buttons stay disabled until the time is valid (at least
+`-MinLeadMinutes` from now, up to the end of the `-MaxDays`th day). The result carries the parsed time as
+`RestartAt` (ISO 8601 local, e.g. `2026-12-21T15:14:00-05:00`).
+
 ### Result Object
 
 ```json

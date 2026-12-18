@@ -217,4 +217,114 @@ public class ModernPaletteTests
 
         Assert.Equal("Tonight 8:00 PM", box.SelectedText);
     }
+
+    private static ModernCard RestartCard(string defaultValue, out List<ButtonClickedEventArgs> clicks)
+    {
+        typeof(BillboardService).GetMethod("EnsureApplication", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+            .Invoke(null, null);
+        var card = new ModernCard { IsModal = true };
+        card.Config = new BillboardConfig
+        {
+            Type = NotificationType.Question,
+            Title = "T",
+            Message = "M",
+            Design = BillboardDesign.Modern,
+            Hint = "Type a day and time",
+            Input = new InputDefinition { Label = "Restart time", DefaultValue = defaultValue, Kind = InputKind.RestartTime },
+            Buttons =
+            {
+                new ButtonDefinition { Label = "Schedule restart", Value = "schedule", Style = ButtonStyle.Primary },
+                new ButtonDefinition { Label = "Restart now", Value = "now", Style = ButtonStyle.Ghost }
+            }
+        };
+        var list = new List<ButtonClickedEventArgs>();
+        card.ButtonClicked += (_, e) => list.Add(e);
+        clicks = list;
+        return card;
+    }
+
+    private static Button PrimaryButton(ModernCard card) =>
+        ((IEnumerable<Button>)typeof(ModernCard).GetMethod("AllButtons", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(card, null)!).First(b => (int)b.Tag == 0);
+
+    private static void Type(ModernCard card, string text)
+    {
+        ((TextBox)card.FindName("InputBox")).Text = text;
+        Invoke(card, "ValidateNow");
+    }
+
+    [StaFact]
+    public void RestartInput_TheDefaultValidatesImmediately()
+    {
+        var card = RestartCard("in 2 hours", out _);
+
+        Assert.True(PrimaryButton(card).IsEnabled);
+        Assert.StartsWith("Restarts ", ((TextBlock)card.FindName("InputFeedbackText")).Text);
+        Assert.Matches(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$", card.RestartAt);
+    }
+
+    [StaFact]
+    public void RestartInput_AnUnreadableTimeShowsTheErrorAndDisablesThePrimaryButton()
+    {
+        var card = RestartCard("in 2 hours", out _);
+
+        Type(card, "garbage");
+
+        Assert.False(PrimaryButton(card).IsEnabled);
+        Assert.Null(card.RestartAt);
+        var hint = (TextBlock)card.FindName("HintBlock");
+        Assert.Contains("not a time we could read", hint.Text);
+        Assert.Equal("", ((TextBlock)card.FindName("InputFeedbackText")).Text);
+    }
+
+    [StaFact]
+    public void RestartInput_NothingTypedYetShowsTheHintNotAnError()
+    {
+        var card = RestartCard("in 2 hours", out _);
+
+        Type(card, "");
+
+        Assert.False(PrimaryButton(card).IsEnabled);
+        Assert.Equal(LISSTech.Billboard.Services.TextFlow.Apply("Type a day and time"), ((TextBlock)card.FindName("HintBlock")).Text);
+    }
+
+    [StaFact]
+    public void RestartInput_FixingTheTextRestoresTheHintAndEnablesTheButton()
+    {
+        var card = RestartCard("in 2 hours", out _);
+        Type(card, "garbage");
+
+        Type(card, "in 3 hours");
+
+        Assert.True(PrimaryButton(card).IsEnabled);
+        Assert.Equal(LISSTech.Billboard.Services.TextFlow.Apply("Type a day and time"), ((TextBlock)card.FindName("HintBlock")).Text);
+        Assert.NotNull(card.RestartAt);
+    }
+
+    [StaFact]
+    public void RestartInput_EnterDoesNothingWhileInvalidAndSubmitsTheParsedTimeWhenValid()
+    {
+        var card = RestartCard("in 2 hours", out var clicks);
+
+        ((TextBox)card.FindName("InputBox")).Text = "garbage";   // no debounce wait: Enter validates first
+        Assert.True(((IBillboardCard)card).ActivatePrimary());
+        Assert.Empty(clicks);
+
+        ((TextBox)card.FindName("InputBox")).Text = "in 3 hours";
+        Assert.True(((IBillboardCard)card).ActivatePrimary());
+        Assert.Single(clicks);
+        Assert.Equal("schedule", clicks[0].Button.Value);
+        Assert.NotNull(card.RestartAt);
+    }
+
+    [StaFact]
+    public void RestartInput_OnlyPrimaryButtonsWaitForAValidTime()
+    {
+        var card = RestartCard("in 2 hours", out _);
+        Type(card, "garbage");
+
+        var other = ((IEnumerable<Button>)typeof(ModernCard).GetMethod("AllButtons", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(card, null)!).First(b => (int)b.Tag == 1);
+        Assert.True(other.IsEnabled);   // "Restart now" never needs a time
+    }
 }

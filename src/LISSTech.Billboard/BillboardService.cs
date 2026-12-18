@@ -62,6 +62,19 @@ public static class BillboardService
             throw new ArgumentOutOfRangeException(
                 nameof(config),
                 "Input MaxLength must be between 1 and 10000.");
+        if (config.Input.Kind == InputKind.RestartTime)
+        {
+            if (config.Design != BillboardDesign.Modern)
+                throw new ArgumentException("A RestartTime input needs the Modern design.", nameof(config));
+            if (config.Input.Multiline)
+                throw new ArgumentException("A RestartTime input cannot be multiline.", nameof(config));
+            if (config.Input.MinLeadMinutes < 0 || config.Input.MinLeadMinutes > 1440)
+                throw new ArgumentOutOfRangeException(nameof(config), "MinLeadMinutes must be between 0 and 1440.");
+            if (config.Input.MaxDays < 1 || config.Input.MaxDays > 60)
+                throw new ArgumentOutOfRangeException(nameof(config), "MaxDays must be between 1 and 60.");
+            if (config.Input.DefaultHour < 0 || config.Input.DefaultHour > 23)
+                throw new ArgumentOutOfRangeException(nameof(config), "DefaultHour must be between 0 and 23.");
+        }
         if ((config.Input.DefaultValue?.Length ?? 0) > config.Input.MaxLength)
             throw new ArgumentException(
                 "Input default value exceeds MaxLength.",

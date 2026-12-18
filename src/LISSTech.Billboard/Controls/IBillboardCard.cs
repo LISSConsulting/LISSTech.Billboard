@@ -11,6 +11,9 @@ internal interface IBillboardCard
     bool IsModal { get; set; }
     string? InputText { get; }
 
+    /// <summary>A RestartTime input's validated time, ISO 8601 local; null for other cards.</summary>
+    string? RestartAt { get; }
+
     event EventHandler<ButtonClickedEventArgs>? ButtonClicked;
     event EventHandler? CloseClicked;
 

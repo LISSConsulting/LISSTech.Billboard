@@ -101,6 +101,15 @@
                          FontFamily="{StaticResource UiFont}" FontSize="14"
                          IsHitTestVisible="False" />
             </Grid>
+            <StackPanel x:Name="InputFeedback" Orientation="Horizontal" Margin="0,7,0,0" MinHeight="18"
+                        Visibility="Collapsed">
+              <Path x:Name="InputFeedbackCheck" Data="M1.5,7 L5,10.5 L11.5,3" StrokeThickness="2"
+                    StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                    Width="13" Height="13" Margin="0,2,7,0" VerticalAlignment="Top" Stretch="None"
+                    Visibility="Hidden" />
+              <TextBlock x:Name="InputFeedbackText" FontFamily="{StaticResource UiFont}" FontSize="13"
+                         FontWeight="SemiBold" TextWrapping="Wrap" />
+            </StackPanel>
             <TextBlock x:Name="InputValidation" Margin="0,6,0,0" FontFamily="{StaticResource UiFont}"
                        FontSize="12.5" Text="A response is required."
                        Visibility="Collapsed" />
