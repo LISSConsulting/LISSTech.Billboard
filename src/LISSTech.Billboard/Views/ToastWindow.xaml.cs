@@ -28,6 +28,8 @@ public partial class ToastWindow : Window
     private string? _lastCountdownText;
     private double _anchorBottom = double.NaN;
     private bool _raised;
+    private readonly bool _modern;
+    private Color _frameBorder;
     private readonly uint _ownProcessId = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
     private BillboardResult? _result;
     private bool _closing;
@@ -44,11 +46,19 @@ public partial class ToastWindow : Window
         CardBorder.Child = (UIElement)Card;
 
         var isDark = ThemeService.IsDark(theme);
+        _modern = modern;
         if (modern)
         {
-            // The Modern card paints its own surface and border.
-            CardBorder.CornerRadius = new CornerRadius(12);
-            CardBorder.Background = Brushes.Transparent;
+            // Modern is a solid, opaque window: no see-through layered window, no custom rounding.
+            // DWM rounds the corners and draws the border and shadow (Windows 11); Windows 10 stays square
+            // with a 1 px border drawn by the card.
+            var palette = ModernPalette.For(isDark, config.Type);
+            _frameBorder = palette.CardBorder;
+            AllowsTransparency = false;
+            Background = new SolidColorBrush(palette.Surface);
+            CardBorder.CornerRadius = new CornerRadius(0);
+            CardBorder.Background = new SolidColorBrush(palette.Surface);
+            ((ModernCard)Card).DrawsBorder = !NativeFrame.SupportsRoundedCorners;
         }
         else
         {
@@ -140,6 +150,8 @@ public partial class ToastWindow : Window
         {
             var hwnd = new WindowInteropHelper(this).Handle;
             AppIdentity.ApplyToWindow(hwnd);
+            if (_modern)
+                NativeFrame.Apply(hwnd, _frameBorder);
             if (config.Monitor == ToastMonitor.Foreground)
                 MaxHeight = ScreenHelper.GetForegroundWorkArea(this).Height - 2 * ScreenMargin;
             var exStyle = NativeMethods.GetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE);
@@ -267,7 +279,8 @@ public partial class ToastWindow : Window
     {
         var targetLeft = Left;
         Left = targetLeft + 120;
-        Opacity = 0;
+        if (!_modern)
+            Opacity = 0;   // the opaque Modern window cannot fade; it only slides
 
         var slideIn = new DoubleAnimation
         {
@@ -279,7 +292,8 @@ public partial class ToastWindow : Window
         var fadeIn = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(300));
 
         BeginAnimation(LeftProperty, slideIn);
-        BeginAnimation(OpacityProperty, fadeIn);
+        if (!_modern)
+            BeginAnimation(OpacityProperty, fadeIn);
     }
 
     private void AnimateOut()
@@ -294,8 +308,14 @@ public partial class ToastWindow : Window
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
         var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(250));
-        fadeOut.Completed += (_, _) => Close();
+        if (_modern)
+        {
+            slideOut.Completed += (_, _) => Close();
+            BeginAnimation(LeftProperty, slideOut);
+            return;
+        }
 
+        fadeOut.Completed += (_, _) => Close();
         BeginAnimation(LeftProperty, slideOut);
         BeginAnimation(OpacityProperty, fadeOut);
     }

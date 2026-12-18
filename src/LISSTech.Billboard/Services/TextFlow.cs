@@ -22,7 +22,15 @@ internal static class TextFlow
     {
         if (string.IsNullOrEmpty(text))
             return text ?? "";
-        return BindTail(NumberUnit.Replace(text, "$1" + NoBreakSpace));
+
+        // Each line is its own paragraph: a hard line break is honoured and never bound across.
+        var lines = text.Split('\n');
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i].TrimEnd('\r');
+            lines[i] = BindTail(NumberUnit.Replace(line, "$1" + NoBreakSpace)) + lines[i].Substring(line.Length);
+        }
+        return string.Join("\n", lines);
     }
 
     /// <summary>Markdown message: the tail of every paragraph and list item, and number + unit pairs.</summary>

@@ -31,9 +31,22 @@ public partial class ModernCard : UserControl, IBillboardCard
     public ModernCard()
     {
         InitializeComponent();
+
+        // A dialog with an input opens with the prefilled text selected, ready to be typed over.
+        Loaded += (_, _) =>
+        {
+            if (IsModal && _config?.Input != null)
+                Dispatcher.BeginInvoke(new Action(() => InputBox.Focus()), System.Windows.Threading.DispatcherPriority.Input);
+        };
     }
 
     public bool IsModal { get; set; }
+
+    /// <summary>
+    /// True when the card must draw its own 1 px outline (the window frame is not native-rounded).
+    /// The card itself is always square: DWM rounds and outlines the window on Windows 11.
+    /// </summary>
+    public bool DrawsBorder { get; set; } = true;
 
     public BillboardConfig? Config
     {
@@ -98,6 +111,8 @@ public partial class ModernCard : UserControl, IBillboardCard
         // Every surface is a fixed, fully opaque colour (see ModernPalette); the window itself is
         // see-through only at its rounded corners.
         Root.Background = Solid(palette.Surface);
+        Root.CornerRadius = new CornerRadius(0);
+        Root.BorderThickness = DrawsBorder ? new Thickness(1) : new Thickness(0);
         Root.BorderBrush = Solid(palette.CardBorder);
         var divider = Solid(palette.Divider);
         var body = Solid(palette.Body);
@@ -574,6 +589,24 @@ public partial class ModernCard : UserControl, IBillboardCard
     }
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => CloseClicked?.Invoke(this, EventArgs.Empty);
+
+    // First click: focus the box and select everything (the click must not just place the caret).
+    // Once the box has focus, clicks place the caret as usual.
+    private void OnInputPreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (InputBox.IsKeyboardFocusWithin)
+            return;
+        InputBox.Focus();
+        InputBox.SelectAll();
+        e.Handled = true;
+    }
+
+    // Tab, the initial focus and the "response required" refocus all select the whole text too.
+    private void OnInputGotKeyboardFocus(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
+    {
+        OnInputFocusChanged(sender, e);
+        Dispatcher.BeginInvoke(new Action(InputBox.SelectAll), System.Windows.Threading.DispatcherPriority.Input);
+    }
 
     private void OnInputFocusChanged(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
     {

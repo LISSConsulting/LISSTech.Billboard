@@ -554,6 +554,18 @@ public class TextFlowTests
     }
 
     [Fact]
+    public void Apply_HonoursHardLineBreaks_AndNeverBindsAcrossThem()
+    {
+        // two lines: the support text and the phone number
+        var footer = "Questions? helpdesk@lissconsulting.com\n+1 844 454 7743";
+        Assert.Equal("Questions? helpdesk@lissconsulting.com\n+1 844 454" + N + "7743", TextFlow.Apply(footer));
+
+        // a one-word second line stays alone: "us" must not be glued to "now" across the newline
+        Assert.Equal("Call" + N + "us\nnow", TextFlow.Apply("Call us\nnow"));
+        Assert.Equal("Call" + N + "us\r\nnow" , TextFlow.Apply("Call us\r\nnow"));
+    }
+
+    [Fact]
     public void Apply_NullAndEmpty_AreSafe()
     {
         Assert.Equal("", TextFlow.Apply(null));

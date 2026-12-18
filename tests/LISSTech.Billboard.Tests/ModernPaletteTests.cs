@@ -165,4 +165,56 @@ public class ModernPaletteTests
                     $"unexpected style setter {setter.Property.Name}");
         }
     }
+
+    private static ModernCard CardWithInput()
+    {
+        typeof(BillboardService).GetMethod("EnsureApplication", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+            .Invoke(null, null);
+        var card = new ModernCard { IsModal = true };
+        card.Config = new BillboardConfig
+        {
+            Type = NotificationType.Question,
+            Title = "T",
+            Message = "M",
+            Design = BillboardDesign.Modern,
+            Input = new InputDefinition { Label = "Restart time", DefaultValue = "Tonight 8:00 PM", MaxLength = 60 }
+        };
+        return card;
+    }
+
+    private static void Invoke(ModernCard card, string method, params object?[] args) =>
+        typeof(ModernCard).GetMethod(method, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(card, args);
+
+    private static void Pump() =>
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+
+    [StaFact]
+    public void Input_FirstClick_SelectsAllAndSwallowsTheClick()
+    {
+        var card = CardWithInput();
+        var box = (TextBox)card.FindName("InputBox");
+        var click = new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left)
+        {
+            RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent
+        };
+
+        Invoke(card, "OnInputPreviewMouseDown", box, click);
+
+        Assert.True(click.Handled);                         // no caret placement on the first click
+        Assert.Equal("Tonight 8:00 PM", box.SelectedText);  // everything selected, ready to type over
+    }
+
+    [StaFact]
+    public void Input_KeyboardFocus_SelectsAllText()
+    {
+        var card = CardWithInput();
+        var box = (TextBox)card.FindName("InputBox");
+        box.Select(3, 0);
+
+        Invoke(card, "OnInputGotKeyboardFocus", box, null);
+        Pump();
+
+        Assert.Equal("Tonight 8:00 PM", box.SelectedText);
+    }
 }
