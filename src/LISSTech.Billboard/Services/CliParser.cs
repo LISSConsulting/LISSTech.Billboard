@@ -82,6 +82,11 @@ public static class CliParser
               --footer-text <text> Footer line replacing the default "Sent by ... Contact ..." text
               --brand-badge        Show the brand logo in the header badge instead of the type glyph
               --app-icon <path>    Local .ico/.png for the window/taskbar icon (default: LISS mark)
+              --design <d>         classic (default) or modern: UI font scale, leading icon, filled/outlined/link buttons
+              --title-aside <text> Muted label right-aligned on the title line (modern)
+              --hint <text>        Muted line under the input / body (modern)
+              --note <text>        Muted note under the hint (modal) or under the buttons (toast) (modern)
+              --countdown-ring     Ring with live mm:ss in the leading slot; needs --countdown-to (modern)
               --button-layout <l>  stacked (default) or compact: sentence-case, normal-height buttons (toast only)
               --width <px>         Toast width in DIPs (240-1200; default 420; toast only)
               --show-in-taskbar    Give the toast a taskbar button (toast only)
@@ -213,6 +218,11 @@ public static class CliParser
         var brandBadge = false;
         string? appIconPath = null;
         var buttonLayout = ToastButtonLayout.Stacked;
+        var design = BillboardDesign.Classic;
+        string? titleAside = null;
+        string? hint = null;
+        string? note = null;
+        var countdownRing = false;
         var width = BillboardConfig.DefaultToastWidth;
         var showInTaskbar = false;
         var flashTaskbar = false;
@@ -278,6 +288,16 @@ public static class CliParser
                 brandBadge = brandBadgeProp.GetBoolean();
             if (root.TryGetProperty("AppIconPath", out var appIconProp) || root.TryGetProperty("appIconPath", out appIconProp))
                 appIconPath = appIconProp.GetString();
+            if (root.TryGetProperty("Design", out var designProp) || root.TryGetProperty("design", out designProp))
+                design = ParseEnum<BillboardDesign>(designProp.GetString()!, "design");
+            if (root.TryGetProperty("TitleAside", out var asideProp) || root.TryGetProperty("titleAside", out asideProp))
+                titleAside = asideProp.GetString();
+            if (root.TryGetProperty("Hint", out var hintProp) || root.TryGetProperty("hint", out hintProp))
+                hint = hintProp.GetString();
+            if (root.TryGetProperty("Note", out var noteProp) || root.TryGetProperty("note", out noteProp))
+                note = noteProp.GetString();
+            if (root.TryGetProperty("CountdownRing", out var ringProp) || root.TryGetProperty("countdownRing", out ringProp))
+                countdownRing = ringProp.GetBoolean();
             if (root.TryGetProperty("ButtonLayout", out var layoutProp) || root.TryGetProperty("buttonLayout", out layoutProp))
                 buttonLayout = ParseEnum<ToastButtonLayout>(layoutProp.GetString()!, "button layout");
             if (root.TryGetProperty("Width", out var widthProp) || root.TryGetProperty("width", out widthProp))
@@ -398,6 +418,16 @@ public static class CliParser
             brandBadge = true;
         if (flags.TryGetValue("app-icon", out var appIconStr) && appIconStr != null)
             appIconPath = appIconStr;
+        if (flags.TryGetValue("design", out var designStr) && designStr != null)
+            design = ParseEnum<BillboardDesign>(designStr, "design");
+        if (flags.TryGetValue("title-aside", out var asideStr) && asideStr != null)
+            titleAside = asideStr;
+        if (flags.TryGetValue("hint", out var hintStr) && hintStr != null)
+            hint = hintStr;
+        if (flags.TryGetValue("note", out var noteStr) && noteStr != null)
+            note = noteStr;
+        if (boolFlags.Contains("countdown-ring"))
+            countdownRing = true;
         if (flags.TryGetValue("button-layout", out var layoutStr) && layoutStr != null)
             buttonLayout = ParseEnum<ToastButtonLayout>(layoutStr, "button layout");
         if (flags.TryGetValue("width", out var widthStr) && widthStr != null)
@@ -546,6 +576,11 @@ public static class CliParser
             BrandBadge = brandBadge,
             AppIconPath = appIconPath,
             ButtonLayout = buttonLayout,
+            Design = design,
+            TitleAside = titleAside,
+            Hint = hint,
+            Note = note,
+            CountdownRing = countdownRing,
             Width = width,
             ShowInTaskbar = showInTaskbar,
             FlashTaskbar = flashTaskbar,

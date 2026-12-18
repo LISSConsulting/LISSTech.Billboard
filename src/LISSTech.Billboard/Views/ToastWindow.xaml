@@ -12,7 +12,6 @@
         SizeToContent="Height">
 
   <Border x:Name="CardBorder" CornerRadius="14">
-    <controls:NotificationCard x:Name="Card" IsModal="False" />
   </Border>
 
 </Window>

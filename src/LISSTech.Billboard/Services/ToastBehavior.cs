@@ -86,6 +86,15 @@ internal static class ToastBehavior
             totalSeconds % 60);
     }
 
+    /// <summary>Share of the countdown still left (1 = just started, 0 = reached), for the ring.</summary>
+    public static double RingFraction(TimeSpan remaining, TimeSpan total)
+    {
+        if (total <= TimeSpan.Zero)
+            return 0;
+        var fraction = remaining.TotalSeconds / total.TotalSeconds;
+        return fraction < 0 ? 0 : fraction > 1 ? 1 : fraction;
+    }
+
     public static string ApplyCountdown(string message, TimeSpan remaining) =>
         message.Replace(RemainingPlaceholder, FormatRemaining(remaining));
 

@@ -219,6 +219,22 @@ These options apply to the non-modal toast only and are ignored for modals. Ever
 
 Header and identity options (toast and modal): `-HeaderLabel <text>` replaces the type label (for example `LISS Technologies`), `-FooterText <text>` replaces the footer line (default: "Sent by <brand>. Contact <brand> support ..."), `-BrandBadge` shows the brand logo in the header badge instead of the type glyph, and `-AppIconPath <path>` sets a custom `.ico`/`.png` for the window and taskbar icon (default: the built-in LISS mark). Toasts no longer show the dimmed header logo; modals keep it unless `-BrandBadge` is set. A toast grows to fit its content up to the work-area height; the message scrolls only when it still does not fit, and the buttons stay visible.
 
+### Modern design
+
+`-Design Modern` (CLI `--design modern`) switches a card to the revised look; the default `Classic` is unchanged. Modern uses Segoe UI Variable everywhere (no monospace), a fixed type scale (dialog title 24 px, card title 17 px, body 15/13.5 px), a capped text column (about 410 px on dialogs, 300 px on cards), paragraph spacing instead of blank-line gaps, and sentence-case buttons sized to their content with a hierarchy: `Primary` is filled, `Ghost` is outlined, `Link` is an accent text link.
+
+| Parameter | Effect |
+|---|---|
+| `-Illustration restart` / any built-in or file | The leading visual: a 120 px column on dialogs, a 46 px icon on cards and notices. Default is the type glyph; `none` removes it. `restart` is a built-in clock-and-arrow vector. |
+| `-CountdownRing` | With `-CountdownTo`: a ring with the live `m:ss` in the leading slot (warning colour). |
+| `-TitleAside <text>` | Small muted label right-aligned on the title line (for example `Reminder 2`). |
+| `-Hint <text>` | Muted line under the input (or under the body when there is no input). |
+| `-Note <text>` | Muted note under the hint on dialogs; italic under the buttons on cards. |
+| `-FooterText <text>` | Dialogs: support text in the footer row, left of the primary button. Cards: a muted line at the bottom. No default footer text, and no extra brand caption. |
+| `New-BillboardButton -Style Link` | Accent text link (renders as `Ghost` in Classic). |
+
+On a dialog the buttons sit bottom-right in the footer row (links first, filled primary last); on cards they sit in one row under the text with links below.
+
 `DateTime` values without a time zone are local time. On the command line and in JSON, use ISO-8601 (`2026-12-18T09:55:00-05:00`, or `...Z`). The ✕ button still returns the normal `Dismissed` result.
 
 ```powershell

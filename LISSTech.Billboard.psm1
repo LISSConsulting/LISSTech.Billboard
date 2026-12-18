@@ -14,7 +14,7 @@ function New-BillboardButton {
         [Parameter(Mandatory)]
         [string]$Value,
 
-        [ValidateSet('Ghost', 'Primary', 'Danger')]
+        [ValidateSet('Ghost', 'Primary', 'Danger', 'Link')]
         [string]$Style = 'Ghost',
 
         [string]$Defer
@@ -119,6 +119,18 @@ function New-BillboardNotification {
 
         [string]$Illustration,
 
+        # Modern design options.
+        [ValidateSet('Classic', 'Modern')]
+        [string]$Design,
+
+        [string]$TitleAside,
+
+        [string]$Hint,
+
+        [string]$Note,
+
+        [switch]$CountdownRing,
+
         # Header / identity options.
         [string]$HeaderLabel,
 
@@ -181,6 +193,21 @@ function New-BillboardNotification {
         $config.GetType().GetProperty('Illustration').SetValue($config, $Illustration)
     }
 
+    if ($PSBoundParameters.ContainsKey('Design')) {
+        $config.GetType().GetProperty('Design').SetValue($config, [LISSTech.Billboard.Models.BillboardDesign]::$Design)
+    }
+    if ($PSBoundParameters.ContainsKey('TitleAside') -and $TitleAside) {
+        $config.GetType().GetProperty('TitleAside').SetValue($config, $TitleAside)
+    }
+    if ($PSBoundParameters.ContainsKey('Hint') -and $Hint) {
+        $config.GetType().GetProperty('Hint').SetValue($config, $Hint)
+    }
+    if ($PSBoundParameters.ContainsKey('Note') -and $Note) {
+        $config.GetType().GetProperty('Note').SetValue($config, $Note)
+    }
+    if ($CountdownRing) {
+        $config.GetType().GetProperty('CountdownRing').SetValue($config, $true)
+    }
     if ($PSBoundParameters.ContainsKey('HeaderLabel') -and $HeaderLabel) {
         $config.GetType().GetProperty('HeaderLabel').SetValue($config, $HeaderLabel)
     }
@@ -408,6 +435,19 @@ function ConvertTo-CliArgs {
     if ($Config.Illustration) {
         $cliArgs.Add('--illustration'); $cliArgs.Add($Config.Illustration)
     }
+    if ($Config.Design -ne [LISSTech.Billboard.Models.BillboardDesign]::Classic) {
+        $cliArgs.Add('--design'); $cliArgs.Add($Config.Design.ToString().ToLower())
+    }
+    if ($Config.TitleAside) {
+        $cliArgs.Add('--title-aside'); $cliArgs.Add($Config.TitleAside)
+    }
+    if ($Config.Hint) {
+        $cliArgs.Add('--hint'); $cliArgs.Add($Config.Hint)
+    }
+    if ($Config.Note) {
+        $cliArgs.Add('--note'); $cliArgs.Add($Config.Note)
+    }
+    if ($Config.CountdownRing) { $cliArgs.Add('--countdown-ring') }
     if ($Config.HeaderLabel) {
         $cliArgs.Add('--header-label'); $cliArgs.Add($Config.HeaderLabel)
     }

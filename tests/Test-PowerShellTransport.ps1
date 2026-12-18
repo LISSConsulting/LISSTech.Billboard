@@ -72,6 +72,11 @@ try {
         -FooterText 'LISS Technologies support: helpdesk@lissconsulting.com · +1 844 454 7743' `
         -AppIconPath 'C:\ProgramData\LISS\icon.ico' `
         -ButtonLayout Compact `
+        -Design Modern `
+        -TitleAside 'Reminder 2' `
+        -Hint 'Type a day and time.' `
+        -Note 'We will give you a heads-up.' `
+        -CountdownRing `
         -Width 380 `
         -ShowInTaskbar `
         -FlashTaskbar `
@@ -87,7 +92,7 @@ try {
     } $toast)
     $roundTripped = [LISSTech.Billboard.Services.CliParser]::Parse([string[]]$toastArgs)
     if ($roundTripped.HeaderLabel -ne 'LISS Technologies' -or $roundTripped.FooterText -ne 'LISS Technologies support: helpdesk@lissconsulting.com · +1 844 454 7743' -or -not $roundTripped.BrandBadge -or $roundTripped.AppIconPath -ne 'C:\ProgramData\LISS\icon.ico' `
-        -or $roundTripped.ButtonLayout -ne [LISSTech.Billboard.Models.ToastButtonLayout]::Compact -or $roundTripped.Width -ne 380 -or -not $roundTripped.ShowInTaskbar -or -not $roundTripped.FlashTaskbar `
+        -or $roundTripped.Design -ne [LISSTech.Billboard.Models.BillboardDesign]::Modern -or $roundTripped.TitleAside -ne 'Reminder 2' -or $roundTripped.Hint -ne 'Type a day and time.' -or $roundTripped.Note -ne 'We will give you a heads-up.' -or -not $roundTripped.CountdownRing -or $roundTripped.ButtonLayout -ne [LISSTech.Billboard.Models.ToastButtonLayout]::Compact -or $roundTripped.Width -ne 380 -or -not $roundTripped.ShowInTaskbar -or -not $roundTripped.FlashTaskbar `
         -or $roundTripped.TopmostSeconds -ne 30 -or -not $roundTripped.ReleaseTopmostOnForeground `
         -or $roundTripped.Monitor -ne [LISSTech.Billboard.Models.ToastMonitor]::Foreground `
         -or $roundTripped.CountdownTo.ToUniversalTime() -ne $countdownTo.ToUniversalTime() `
@@ -100,7 +105,7 @@ try {
         param($Config)
         ConvertTo-CliArgs $Config
     } $plain)
-    if ($plainArgs -match '^--(footer-text|button-layout|header-label|brand-badge|app-icon|width|show-in-taskbar|flash-taskbar|topmost-seconds|release-topmost-on-foreground|monitor|countdown-to|topmost-from)$') {
+    if ($plainArgs -match '^--(design|title-aside|hint|note|countdown-ring|footer-text|button-layout|header-label|brand-badge|app-icon|width|show-in-taskbar|flash-taskbar|topmost-seconds|release-topmost-on-foreground|monitor|countdown-to|topmost-from)$') {
         throw "Default notification emitted toast option flags: $($plainArgs -join ' ')"
     }
 

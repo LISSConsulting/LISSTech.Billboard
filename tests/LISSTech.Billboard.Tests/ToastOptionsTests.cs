@@ -24,6 +24,11 @@ public class ToastOptionsParsingTests
         var config = CliParser.Parse(Base);
 
         Assert.Equal(ToastButtonLayout.Stacked, config.ButtonLayout);
+        Assert.Equal(BillboardDesign.Classic, config.Design);
+        Assert.Null(config.TitleAside);
+        Assert.Null(config.Hint);
+        Assert.Null(config.Note);
+        Assert.False(config.CountdownRing);
         Assert.Null(config.HeaderLabel);
         Assert.Null(config.FooterText);
         Assert.False(config.BrandBadge);
@@ -429,5 +434,74 @@ public class ButtonLayoutTests
     public void Rows_NoButtons_NoRows()
     {
         Assert.Empty(ToastBehavior.PlanCompactRows(Array.Empty<double>(), -1, 300, 8));
+    }
+}
+
+public class ModernDesignTests
+{
+    private static readonly string[] Base = { "--type", "question", "--title", "T", "--message", "M" };
+
+    private static string[] With(params string[] extra)
+    {
+        var all = new string[Base.Length + extra.Length];
+        Base.CopyTo(all, 0);
+        extra.CopyTo(all, Base.Length);
+        return all;
+    }
+
+    [Fact]
+    public void Flags_ParseModernOptions()
+    {
+        var config = CliParser.Parse(With(
+            "--design", "modern",
+            "--title-aside", "Reminder 2",
+            "--hint", "Type a day and time.",
+            "--note", "We'll give you a 10-minute heads-up.",
+            "--countdown-ring"));
+
+        Assert.Equal(BillboardDesign.Modern, config.Design);
+        Assert.Equal("Reminder 2", config.TitleAside);
+        Assert.Equal("Type a day and time.", config.Hint);
+        Assert.Equal("We'll give you a 10-minute heads-up.", config.Note);
+        Assert.True(config.CountdownRing);
+    }
+
+    [Fact]
+    public void Json_ParsesModernOptions()
+    {
+        var config = CliParser.Parse(new[] { "--json" }, new StringReader(
+            """{"type":"info","title":"T","message":"M","Design":"Modern","titleAside":"Reminder 2","Hint":"h","note":"n","CountdownRing":true}"""));
+
+        Assert.Equal(BillboardDesign.Modern, config.Design);
+        Assert.Equal("Reminder 2", config.TitleAside);
+        Assert.Equal("h", config.Hint);
+        Assert.Equal("n", config.Note);
+        Assert.True(config.CountdownRing);
+    }
+
+    [Fact]
+    public void Flag_RejectsUnknownDesign()
+    {
+        Assert.ThrowsAny<ArgumentException>(() => CliParser.Parse(With("--design", "fancy")));
+    }
+
+    [Fact]
+    public void ButtonSpec_LinkStyleParses()
+    {
+        var config = CliParser.Parse(With("--buttons", "Restart in 10 minutes:in10:link;Choose a time:choose:ghost"));
+        Assert.Equal(ButtonStyle.Link, config.Buttons[0].Style);
+        Assert.Equal(ButtonStyle.Ghost, config.Buttons[1].Style);
+    }
+
+    [Theory]
+    [InlineData(600, 600, 1.0)]
+    [InlineData(300, 600, 0.5)]
+    [InlineData(0, 600, 0.0)]
+    [InlineData(-5, 600, 0.0)]
+    [InlineData(700, 600, 1.0)]
+    [InlineData(10, 0, 0.0)]
+    public void RingFraction_ClampsToUnitInterval(double remaining, double total, double expected)
+    {
+        Assert.Equal(expected, ToastBehavior.RingFraction(TimeSpan.FromSeconds(remaining), TimeSpan.FromSeconds(total)), 6);
     }
 }

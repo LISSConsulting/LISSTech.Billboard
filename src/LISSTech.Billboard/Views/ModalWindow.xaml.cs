@@ -14,6 +14,7 @@ namespace LISSTech.Billboard.Views;
 public partial class ModalWindow : Window
 {
     private readonly BillboardConfig _config;
+    private readonly IBillboardCard Card;
     private readonly DispatcherTimer? _timer;
     private BillboardResult? _result;
     private bool _closing;
@@ -28,13 +29,27 @@ public partial class ModalWindow : Window
         Icon = AppIdentity.WindowIconFor(config);
         SourceInitialized += (_, _) => AppIdentity.ApplyToWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle);
 
+        var modern = config.Design == BillboardDesign.Modern;
+        Card = modern ? new ModernCard() : new NotificationCard();
+        Card.IsModal = true;
+        ModalContainer.Child = (UIElement)Card;
+
         var isDark = ThemeService.IsDark(theme);
-        ModalContainer.Background = FindResource($"Card.Background.{theme}") as Brush ??
-            (isDark ? Brushes.Black : Brushes.White);
+        if (modern)
+        {
+            // The Modern card paints its own surface; it is a compact dialog, not the 1000 px classic card.
+            ModalContainer.Width = 640;
+            ModalContainer.CornerRadius = new CornerRadius(12);
+            ModalContainer.Background = Brushes.Transparent;
+        }
+        else
+        {
+            ModalContainer.Background = FindResource($"Card.Background.{theme}") as Brush ??
+                (isDark ? Brushes.Black : Brushes.White);
+        }
 
         Card.Config = config;
         Card.Theme = theme;
-        Card.IsModal = true;
 
         Card.ButtonClicked += (_, e) =>
         {
@@ -91,15 +106,8 @@ public partial class ModalWindow : Window
         else if (e.Key == Key.Enter)
         {
             // Activate the primary button (Tag=0) if one exists
-            foreach (var child in LogicalTreeHelper.GetChildren(Card.ButtonPanel))
-            {
-                if (child is System.Windows.Controls.Button btn && btn.Tag is int idx && idx == 0)
-                {
-                    btn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-                    e.Handled = true;
-                    break;
-                }
-            }
+            if (Card.ActivatePrimary())
+                e.Handled = true;
         }
     }
 

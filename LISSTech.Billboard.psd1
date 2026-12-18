@@ -1,6 +1,6 @@
 @{
     RootModule        = 'LISSTech.Billboard.psm1'
-    ModuleVersion     = '26.351.1'
+    ModuleVersion     = '26.352.0'
     GUID              = 'f3a7c2e1-8b4d-4f6a-9c5e-1d2b3a4f5e6c'
     Author            = 'LISS Consulting, Corp.'
     CompanyName       = 'LISS Consulting, Corp.'
@@ -40,7 +40,7 @@
             Tags         = @('Windows', 'WPF', 'Notification', 'Toast', 'Modal', 'Endpoint', 'RMM', 'MDM', 'MSP', 'ServiceUI', 'Branding', 'DarkMode')
             LicenseUri   = 'https://github.com/LISSConsulting/LISSTech.Billboard/blob/trunk/LICENSE'
             ProjectUri   = 'https://github.com/LISSConsulting/LISSTech.Billboard'
-            ReleaseNotes = 'Adds -ButtonLayout Compact for toasts (sentence-case, normal-height buttons), drops the dimmed header logo from toasts, and lets toasts grow to the work-area height before the message scrolls. Includes the toast v2 options (width, taskbar, topmost, monitor, countdown) and LISS taskbar identity. This release is unsigned by decision of 2026-12-17.'
+            ReleaseNotes = 'Adds -Design Modern: Segoe UI type scale, capped text column, leading icon / restart illustration / countdown ring, sentence-case content-sized buttons (filled, outlined, link), muted -Hint / -Note / -TitleAside, and a divider footer row on dialogs with the support text in the UI font. Classic (default) is unchanged. Includes compact toast buttons, -FooterText and fit-to-content toast height. This release is unsigned by decision of 2026-12-17.'
         }
     }
 }

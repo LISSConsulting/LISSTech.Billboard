@@ -17,7 +17,6 @@
             HorizontalAlignment="Center"
             CornerRadius="16"
             ClipToBounds="True">
-      <controls:NotificationCard x:Name="Card" IsModal="True" />
     </Border>
   </Grid>
 

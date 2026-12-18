@@ -12,7 +12,7 @@ using LISSTech.Billboard.Services;
 
 namespace LISSTech.Billboard.Controls;
 
-public partial class NotificationCard : UserControl
+public partial class NotificationCard : UserControl, IBillboardCard
 {
     public static readonly DependencyProperty ConfigProperty =
         DependencyProperty.Register(nameof(Config), typeof(BillboardConfig), typeof(NotificationCard),
@@ -456,6 +456,22 @@ public partial class NotificationCard : UserControl
 
     /// <summary>Re-renders the message body (used for live countdown text).</summary>
     public void SetMessage(string message) => ApplyMessage(message, Theme.ToString());
+
+    // The Classic card has no countdown ring.
+    public void SetCountdown(string text, double fraction) { }
+
+    public bool ActivatePrimary()
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(ButtonPanel))
+        {
+            if (child is Button btn && btn.Tag is int idx && idx == 0)
+            {
+                btn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                return true;
+            }
+        }
+        return false;
+    }
 
     private void ApplyMessage(string message, string theme)
     {
