@@ -362,6 +362,7 @@ public partial class ModernCard : UserControl, IBillboardCard
         InputPlaceholder.Foreground = Solid(palette.Placeholder);
         InputBox.MaxLength = input.MaxLength;
         InputBox.AcceptsReturn = input.Multiline;
+        System.Windows.Controls.SpellCheck.SetIsEnabled(InputBox, input.Kind != InputKind.RestartTime);   // "tue", "7:30" are not typos
         InputBox.TextWrapping = input.Multiline ? TextWrapping.Wrap : TextWrapping.NoWrap;
         ScrollViewer.SetVerticalScrollBarVisibility(InputBox, input.Multiline ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled);
         InputBox.MinHeight = input.Multiline ? 94 : 38;
@@ -389,10 +390,10 @@ public partial class ModernCard : UserControl, IBillboardCard
         InputValidation.Visibility = Visibility.Collapsed;
         InputPlaceholder.Visibility = InputBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        // A restart time is checked as it is typed. The feedback line keeps its height; an error that wraps
-        // to a second line grows the dialog downwards.
+        // A restart time is checked as it is typed: a confirmation line while valid, the error in place of
+        // the hint otherwise. The dialog grows or shrinks downwards with the message.
         var restart = input.Kind == InputKind.RestartTime;
-        InputFeedback.Visibility = restart ? Visibility.Visible : Visibility.Collapsed;
+        InputFeedback.Visibility = Visibility.Collapsed;   // shown by ValidateNow while the time is valid
         InputFeedbackText.Text = "";
         InputFeedbackCheck.Visibility = Visibility.Hidden;
         InputFeedbackText.Foreground = Solid(palette.Body);
@@ -416,6 +417,7 @@ public partial class ModernCard : UserControl, IBillboardCard
         var empty = string.IsNullOrWhiteSpace(text);
         var result = RestartTimeParser.Parse(text, now, input.MinLeadMinutes, input.MaxDays);
         _validWhen = result.Ok ? result.When : null;
+        InputFeedback.Visibility = result.Ok ? Visibility.Visible : Visibility.Collapsed;
 
         if (result.Ok)
         {
