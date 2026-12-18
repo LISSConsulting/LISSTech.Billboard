@@ -28,6 +28,15 @@ public enum ToastMonitor
     Foreground
 }
 
+public enum BillboardDesign
+{
+    /// <summary>The original card look.</summary>
+    Classic,
+    /// <summary>UI-font typography scale, capped text column, leading icon or illustration,
+    /// sentence-case content-sized buttons (filled / outlined / link) and a divider footer row.</summary>
+    Modern
+}
+
 public enum ToastButtonLayout
 {
     /// <summary>Full-width, tall, uppercase buttons stacked vertically (original look).</summary>
@@ -48,6 +57,23 @@ public sealed class BillboardConfig
     public string? Illustration { get; init; }
     public BrandingConfig? Branding { get; init; }
     public InputDefinition? Input { get; init; }
+
+    // Modern design options (ignored by Classic unless noted).
+
+    /// <summary>Visual design. Classic (default) keeps the original look.</summary>
+    public BillboardDesign Design { get; init; } = BillboardDesign.Classic;
+
+    /// <summary>Small muted label right-aligned on the title baseline (for example "Reminder 2").</summary>
+    public string? TitleAside { get; init; }
+
+    /// <summary>Muted line under the input (or under the body when there is no input).</summary>
+    public string? Hint { get; init; }
+
+    /// <summary>Muted note: under the hint on modals, italic under the buttons on toasts.</summary>
+    public string? Note { get; init; }
+
+    /// <summary>Show a ring with the live mm:ss in the leading slot (needs CountdownTo).</summary>
+    public bool CountdownRing { get; init; }
 
     // Header / identity options (toast and modal).
 

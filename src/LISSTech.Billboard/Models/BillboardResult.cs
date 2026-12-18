@@ -25,6 +25,10 @@ public sealed class BillboardResult
     [JsonPropertyName("input")]
     public string? Input { get; set; }
 
+    /// <summary>For a RestartTime input: the parsed time, ISO 8601 local with offset (2026-12-21T15:14:00-05:00).</summary>
+    [JsonPropertyName("restartAt")]
+    public string? RestartAt { get; set; }
+
 
     [JsonPropertyName("timestamp")]
     public DateTimeOffset Timestamp { get; set; } = DateTimeOffset.UtcNow;
@@ -32,7 +36,8 @@ public sealed class BillboardResult
     public static BillboardResult FromButton(
         ButtonDefinition button,
         int index,
-        string? input = null) => new()
+        string? input = null,
+        string? restartAt = null) => new()
     {
         Button = button.Label,
         Value = button.Value,
@@ -40,7 +45,8 @@ public sealed class BillboardResult
         Dismissed = false,
         Timeout = false,
         Defer = button.Defer,
-        Input = input
+        Input = input,
+        RestartAt = restartAt
     };
 
     public static BillboardResult FromDismiss() => new()

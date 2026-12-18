@@ -24,6 +24,11 @@ public class ToastOptionsParsingTests
         var config = CliParser.Parse(Base);
 
         Assert.Equal(ToastButtonLayout.Stacked, config.ButtonLayout);
+        Assert.Equal(BillboardDesign.Classic, config.Design);
+        Assert.Null(config.TitleAside);
+        Assert.Null(config.Hint);
+        Assert.Null(config.Note);
+        Assert.False(config.CountdownRing);
         Assert.Null(config.HeaderLabel);
         Assert.Null(config.FooterText);
         Assert.False(config.BrandBadge);
@@ -429,5 +434,142 @@ public class ButtonLayoutTests
     public void Rows_NoButtons_NoRows()
     {
         Assert.Empty(ToastBehavior.PlanCompactRows(Array.Empty<double>(), -1, 300, 8));
+    }
+}
+
+public class ModernDesignTests
+{
+    private static readonly string[] Base = { "--type", "question", "--title", "T", "--message", "M" };
+
+    private static string[] With(params string[] extra)
+    {
+        var all = new string[Base.Length + extra.Length];
+        Base.CopyTo(all, 0);
+        extra.CopyTo(all, Base.Length);
+        return all;
+    }
+
+    [Fact]
+    public void Flags_ParseModernOptions()
+    {
+        var config = CliParser.Parse(With(
+            "--design", "modern",
+            "--title-aside", "Reminder 2",
+            "--hint", "Type a day and time.",
+            "--note", "We'll give you a 10-minute heads-up.",
+            "--countdown-ring"));
+
+        Assert.Equal(BillboardDesign.Modern, config.Design);
+        Assert.Equal("Reminder 2", config.TitleAside);
+        Assert.Equal("Type a day and time.", config.Hint);
+        Assert.Equal("We'll give you a 10-minute heads-up.", config.Note);
+        Assert.True(config.CountdownRing);
+    }
+
+    [Fact]
+    public void Json_ParsesModernOptions()
+    {
+        var config = CliParser.Parse(new[] { "--json" }, new StringReader(
+            """{"type":"info","title":"T","message":"M","Design":"Modern","titleAside":"Reminder 2","Hint":"h","note":"n","CountdownRing":true}"""));
+
+        Assert.Equal(BillboardDesign.Modern, config.Design);
+        Assert.Equal("Reminder 2", config.TitleAside);
+        Assert.Equal("h", config.Hint);
+        Assert.Equal("n", config.Note);
+        Assert.True(config.CountdownRing);
+    }
+
+    [Fact]
+    public void Flag_RejectsUnknownDesign()
+    {
+        Assert.ThrowsAny<ArgumentException>(() => CliParser.Parse(With("--design", "fancy")));
+    }
+
+    [Fact]
+    public void ButtonSpec_LinkStyleParses()
+    {
+        var config = CliParser.Parse(With("--buttons", "Restart in 10 minutes:in10:link;Choose a time:choose:ghost"));
+        Assert.Equal(ButtonStyle.Link, config.Buttons[0].Style);
+        Assert.Equal(ButtonStyle.Ghost, config.Buttons[1].Style);
+    }
+
+    [Theory]
+    [InlineData(600, 600, 1.0)]
+    [InlineData(300, 600, 0.5)]
+    [InlineData(0, 600, 0.0)]
+    [InlineData(-5, 600, 0.0)]
+    [InlineData(700, 600, 1.0)]
+    [InlineData(10, 0, 0.0)]
+    public void RingFraction_ClampsToUnitInterval(double remaining, double total, double expected)
+    {
+        Assert.Equal(expected, ToastBehavior.RingFraction(TimeSpan.FromSeconds(remaining), TimeSpan.FromSeconds(total)), 6);
+    }
+}
+
+public class TextFlowTests
+{
+    private const string N = "\u00A0";
+
+    [Theory]
+    [InlineData("Time to restart", "Time to" + N + "restart")]
+    [InlineData("New updates wait until it's done.", "New updates wait until it's" + N + "done.")]
+    [InlineData("Restart", "Restart")]
+    [InlineData("see supercalifragilistic", "see supercalifragilistic")]      // last word longer than 12
+    [InlineData("exactly twelve!", "exactly" + N + "twelve!")]
+    [InlineData("ends with space ", "ends with" + N + "space ")]
+    public void Apply_BindsTheLastTwoWordsWhenTheLastWordIsShort(string input, string expected)
+    {
+        Assert.Equal(expected, TextFlow.Apply(input));
+    }
+
+    [Theory]
+    // A number and its unit never split; when they end the text, the word before them is bound too.
+    [InlineData("check back in about 6 hours.", "check back in about" + N + "6" + N + "hours.")]
+    [InlineData("in 10 minutes and 1 minute", "in 10" + N + "minutes and" + N + "1" + N + "minute")]
+    [InlineData("Tonight at 8:00 PM or 9 am today", "Tonight at 8:00" + N + "PM or 9" + N + "am" + N + "today")]
+    [InlineData("about 3 days later in 2 dayz", "about 3" + N + "days later in 2" + N + "dayz")]
+    public void Apply_KeepsNumbersWithTheirUnit(string input, string expected)
+    {
+        Assert.Equal(expected, TextFlow.Apply(input));
+    }
+
+    [Fact]
+    public void ApplyMarkdown_BindsEveryParagraphAndListItemButNotTheListMarker()
+    {
+        var input = "First paragraph is done.\n\nSecond one ends here.\nstill second para\n- Edge\n- two words";
+        var expected = "First paragraph is" + N + "done.\n\nSecond one ends here.\nstill second" + N + "para\n- Edge\n- two" + N + "words";
+        Assert.Equal(expected, TextFlow.ApplyMarkdown(input));
+    }
+
+    [Fact]
+    public void ApplyMarkdown_EmphasisMarkersDoNotCountTowardsWordLength()
+    {
+        Assert.Equal("choose **Schedule" + N + "restart**.", TextFlow.ApplyMarkdown("choose **Schedule restart**."));
+    }
+
+    [Fact]
+    public void ApplyMarkdown_PreservesCarriageReturns()
+    {
+        Assert.Equal("one" + N + "two\r\n\r\nthree" + N + "four\r", TextFlow.ApplyMarkdown("one two\r\n\r\nthree four\r"));
+    }
+
+    [Fact]
+    public void Apply_HonoursHardLineBreaks_AndNeverBindsAcrossThem()
+    {
+        // two lines: the support text and the phone number
+        var footer = "Questions? helpdesk@lissconsulting.com\n+1 844 454 7743";
+        Assert.Equal("Questions? helpdesk@lissconsulting.com\n+1 844 454" + N + "7743", TextFlow.Apply(footer));
+
+        // a one-word second line stays alone: "us" must not be glued to "now" across the newline
+        Assert.Equal("Call" + N + "us\nnow", TextFlow.Apply("Call us\nnow"));
+        Assert.Equal("Call" + N + "us\r\nnow" , TextFlow.Apply("Call us\r\nnow"));
+    }
+
+    [Fact]
+    public void Apply_NullAndEmpty_AreSafe()
+    {
+        Assert.Equal("", TextFlow.Apply(null));
+        Assert.Equal("", TextFlow.Apply(""));
+        Assert.Equal("", TextFlow.ApplyMarkdown(null));
     }
 }

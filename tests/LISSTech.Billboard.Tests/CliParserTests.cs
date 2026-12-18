@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -602,4 +603,51 @@ public class CliParserTests
         Assert.Equal("typed response", result.Input);
     }
 
+
+    private static string[] RestartArgs(params string[] extra) =>
+        new[]
+        {
+            "--type", "Question", "--title", "T", "--message", "M", "--modal", "--input-label", "Restart time",
+            "--input-kind", "restarttime"
+        }.Concat(extra).ToArray();
+
+    [Fact]
+    public void ParseFlags_RestartTimeInput_CarriesItsLimits()
+    {
+        var config = CliParser.Parse(RestartArgs(
+            "--design", "Modern", "--input-min-lead-minutes", "30", "--input-max-days", "3", "--input-default-hour", "7"));
+
+        Assert.Equal(InputKind.RestartTime, config.Input!.Kind);
+        Assert.Equal(30, config.Input.MinLeadMinutes);
+        Assert.Equal(3, config.Input.MaxDays);
+        Assert.Equal(7, config.Input.DefaultHour);
+    }
+
+    [Fact]
+    public void ParseFlags_RestartTimeInput_DefaultsToTheScriptLimits()
+    {
+        var input = CliParser.Parse(RestartArgs("--design", "Modern")).Input!;
+
+        Assert.Equal(15, input.MinLeadMinutes);
+        Assert.Equal(7, input.MaxDays);
+        Assert.Equal(20, input.DefaultHour);
+    }
+
+    [Fact]
+    public void ParseFlags_RestartTimeInput_NeedsModernAndSaneLimits()
+    {
+        Assert.Throws<ArgumentException>(() => CliParser.Parse(RestartArgs()));                       // Classic
+        Assert.Throws<ArgumentException>(() => CliParser.Parse(RestartArgs("--design", "Modern", "--input-max-days", "0")));
+        Assert.Throws<ArgumentException>(() => CliParser.Parse(RestartArgs("--design", "Modern", "--input-default-hour", "24")));
+        Assert.Throws<ArgumentException>(() => CliParser.Parse(RestartArgs("--design", "Modern", "--input-multiline")));
+    }
+
+    [Fact]
+    public void ParseFlags_RestartTimeInput_LabelDefaultsToRestartTimeButCanBeSet()
+    {
+        var plain = new[] { "--type", "Question", "--title", "T", "--message", "M", "--modal", "--design", "Modern", "--input-kind", "restarttime" };
+        Assert.Equal("Restart time", CliParser.Parse(plain).Input!.Label);
+        Assert.Equal("When?", CliParser.Parse(plain.Concat(new[] { "--input-label", "When?" }).ToArray()).Input!.Label);
+        Assert.Equal("Response", CliParser.Parse(new[] { "--type", "Question", "--title", "T", "--message", "M", "--modal", "--input-required" }).Input!.Label);
+    }
 }

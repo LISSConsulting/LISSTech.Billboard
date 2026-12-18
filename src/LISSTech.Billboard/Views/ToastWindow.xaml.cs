@@ -15,6 +15,8 @@ namespace LISSTech.Billboard.Views;
 public partial class ToastWindow : Window
 {
     private readonly BillboardConfig _config;
+    private readonly IBillboardCard Card;
+    private TimeSpan _countdownTotal = TimeSpan.FromSeconds(1);
     private const double ScreenMargin = 16;
     private readonly DispatcherTimer? _timer;
     private DispatcherTimer? _releaseTopmostTimer;
@@ -26,6 +28,8 @@ public partial class ToastWindow : Window
     private string? _lastCountdownText;
     private double _anchorBottom = double.NaN;
     private bool _raised;
+    private readonly bool _modern;
+    private Color _frameBorder;
     private readonly uint _ownProcessId = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
     private BillboardResult? _result;
     private bool _closing;
@@ -37,11 +41,32 @@ public partial class ToastWindow : Window
         InitializeComponent();
         _config = config;
 
+        var modern = config.Design == BillboardDesign.Modern;
+        Card = modern ? new ModernCard() : new NotificationCard { IsModal = false };
+        CardBorder.Child = (UIElement)Card;
+
         var isDark = ThemeService.IsDark(theme);
-        CardBorder.Background = FindResource($"Card.Background.{theme}") as Brush ??
-            (isDark
-                ? new SolidColorBrush(Color.FromArgb(0xEB, 0x1C, 0x1C, 0x26))
-                : new SolidColorBrush(Color.FromArgb(0xE0, 0xFF, 0xFF, 0xFF)));
+        _modern = modern;
+        if (modern)
+        {
+            // Modern is a solid, opaque window: no see-through layered window, no custom rounding.
+            // DWM rounds the corners and draws the border and shadow (Windows 11); Windows 10 stays square
+            // with a 1 px border drawn by the card.
+            var palette = ModernPalette.For(isDark, config.Type);
+            _frameBorder = palette.CardBorder;
+            AllowsTransparency = false;
+            Background = new SolidColorBrush(palette.Surface);
+            CardBorder.CornerRadius = new CornerRadius(0);
+            CardBorder.Background = new SolidColorBrush(palette.Surface);
+            ((ModernCard)Card).DrawsBorder = !NativeFrame.SupportsRoundedCorners;
+        }
+        else
+        {
+            CardBorder.Background = FindResource($"Card.Background.{theme}") as Brush ??
+                (isDark
+                    ? new SolidColorBrush(Color.FromArgb(0xEB, 0x1C, 0x1C, 0x26))
+                    : new SolidColorBrush(Color.FromArgb(0xE0, 0xFF, 0xFF, 0xFF)));
+        }
 
         Card.Config = config;
         Card.Theme = theme;
@@ -58,11 +83,16 @@ public partial class ToastWindow : Window
         _raised = _topmostPlan.RaisedAtShow;
 
         if (config.CountdownTo.HasValue)
+        {
+            var left = ToastBehavior.ToUtc(config.CountdownTo.Value) - DateTime.UtcNow;
+            if (left > _countdownTotal)
+                _countdownTotal = left;
             UpdateCountdown();
+        }
 
         Card.ButtonClicked += (_, e) =>
         {
-            _result = BillboardResult.FromButton(e.Button, e.Index, Card.InputText);
+            _result = BillboardResult.FromButton(e.Button, e.Index, Card.InputText, Card.RestartAt);
             AnimateOut();
         };
 
@@ -120,6 +150,8 @@ public partial class ToastWindow : Window
         {
             var hwnd = new WindowInteropHelper(this).Handle;
             AppIdentity.ApplyToWindow(hwnd);
+            if (_modern)
+                NativeFrame.Apply(hwnd, _frameBorder);
             if (config.Monitor == ToastMonitor.Foreground)
                 MaxHeight = ScreenHelper.GetForegroundWorkArea(this).Height - 2 * ScreenMargin;
             var exStyle = NativeMethods.GetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE);
@@ -199,6 +231,7 @@ public partial class ToastWindow : Window
             return;
         _lastCountdownText = text;
         Card.SetMessage(ToastBehavior.ApplyCountdown(_config.Message, remaining));
+        Card.SetCountdown(text, ToastBehavior.RingFraction(remaining, _countdownTotal));
     }
 
     // Flash a few times, then leave the button highlighted until the user acts.
@@ -246,7 +279,8 @@ public partial class ToastWindow : Window
     {
         var targetLeft = Left;
         Left = targetLeft + 120;
-        Opacity = 0;
+        if (!_modern)
+            Opacity = 0;   // the opaque Modern window cannot fade; it only slides
 
         var slideIn = new DoubleAnimation
         {
@@ -258,7 +292,8 @@ public partial class ToastWindow : Window
         var fadeIn = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(300));
 
         BeginAnimation(LeftProperty, slideIn);
-        BeginAnimation(OpacityProperty, fadeIn);
+        if (!_modern)
+            BeginAnimation(OpacityProperty, fadeIn);
     }
 
     private void AnimateOut()
@@ -273,8 +308,14 @@ public partial class ToastWindow : Window
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
         var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(250));
-        fadeOut.Completed += (_, _) => Close();
+        if (_modern)
+        {
+            slideOut.Completed += (_, _) => Close();
+            BeginAnimation(LeftProperty, slideOut);
+            return;
+        }
 
+        fadeOut.Completed += (_, _) => Close();
         BeginAnimation(LeftProperty, slideOut);
         BeginAnimation(OpacityProperty, fadeOut);
     }

@@ -78,10 +78,19 @@ public static class CliParser
               --input-required     Require a non-blank response
               --input-multiline    Use a multiline text input
               --input-max-length <n> Character limit (1-10000; default 1024)
+              --input-kind <kind>  text (default) or restarttime: validates a day and time inline (modern; needs --modal)
+              --input-min-lead-minutes <n> Earliest restart time, minutes from now (restarttime; default 15)
+              --input-max-days <n> Latest restart time, days from now (restarttime; default 7)
+              --input-default-hour <h> Hour (0-23) of the suggested time when no default is given (restarttime; default 20)
               --header-label <text> Header text replacing the type label (e.g. "LISS Technologies")
               --footer-text <text> Footer line replacing the default "Sent by ... Contact ..." text
               --brand-badge        Show the brand logo in the header badge instead of the type glyph
               --app-icon <path>    Local .ico/.png for the window/taskbar icon (default: LISS mark)
+              --design <d>         classic (default) or modern: UI font scale, leading icon, filled/outlined/link buttons
+              --title-aside <text> Muted label right-aligned on the title line (modern)
+              --hint <text>        Muted line under the input / body (modern)
+              --note <text>        Muted note under the hint (modal) or under the buttons (toast) (modern)
+              --countdown-ring     Ring with live mm:ss in the leading slot; needs --countdown-to (modern)
               --button-layout <l>  stacked (default) or compact: sentence-case, normal-height buttons (toast only)
               --width <px>         Toast width in DIPs (240-1200; default 420; toast only)
               --show-in-taskbar    Give the toast a taskbar button (toast only)
@@ -203,16 +212,26 @@ public static class CliParser
         string? mspLogo = null;
         var inputSpecified = false;
         var inputLabel = "Response";
+        var inputLabelGiven = false;
         string? inputPlaceholder = null;
         string? inputDefault = null;
         var inputRequired = false;
         var inputMultiline = false;
         var inputMaxLength = 1024;
+        var inputKind = InputKind.Text;
+        var inputMinLead = RestartTimeParser.DefaultMinLeadMinutes;
+        var inputMaxDays = RestartTimeParser.DefaultMaxDays;
+        var inputDefaultHour = RestartTimeParser.DefaultHour;
         string? headerLabel = null;
         string? footerText = null;
         var brandBadge = false;
         string? appIconPath = null;
         var buttonLayout = ToastButtonLayout.Stacked;
+        var design = BillboardDesign.Classic;
+        string? titleAside = null;
+        string? hint = null;
+        string? note = null;
+        var countdownRing = false;
         var width = BillboardConfig.DefaultToastWidth;
         var showInTaskbar = false;
         var flashTaskbar = false;
@@ -278,6 +297,16 @@ public static class CliParser
                 brandBadge = brandBadgeProp.GetBoolean();
             if (root.TryGetProperty("AppIconPath", out var appIconProp) || root.TryGetProperty("appIconPath", out appIconProp))
                 appIconPath = appIconProp.GetString();
+            if (root.TryGetProperty("Design", out var designProp) || root.TryGetProperty("design", out designProp))
+                design = ParseEnum<BillboardDesign>(designProp.GetString()!, "design");
+            if (root.TryGetProperty("TitleAside", out var asideProp) || root.TryGetProperty("titleAside", out asideProp))
+                titleAside = asideProp.GetString();
+            if (root.TryGetProperty("Hint", out var hintProp) || root.TryGetProperty("hint", out hintProp))
+                hint = hintProp.GetString();
+            if (root.TryGetProperty("Note", out var noteProp) || root.TryGetProperty("note", out noteProp))
+                note = noteProp.GetString();
+            if (root.TryGetProperty("CountdownRing", out var ringProp) || root.TryGetProperty("countdownRing", out ringProp))
+                countdownRing = ringProp.GetBoolean();
             if (root.TryGetProperty("ButtonLayout", out var layoutProp) || root.TryGetProperty("buttonLayout", out layoutProp))
                 buttonLayout = ParseEnum<ToastButtonLayout>(layoutProp.GetString()!, "button layout");
             if (root.TryGetProperty("Width", out var widthProp) || root.TryGetProperty("width", out widthProp))
@@ -309,7 +338,10 @@ public static class CliParser
                 inputSpecified = true;
                 if (inputProp.TryGetProperty("Label", out var inputLabelProp) ||
                     inputProp.TryGetProperty("label", out inputLabelProp))
+                {
                     inputLabel = inputLabelProp.GetString() ?? "";
+                    inputLabelGiven = true;
+                }
                 if (inputProp.TryGetProperty("Placeholder", out var placeholderProp) ||
                     inputProp.TryGetProperty("placeholder", out placeholderProp))
                     inputPlaceholder = placeholderProp.GetString();
@@ -325,6 +357,14 @@ public static class CliParser
                 if (inputProp.TryGetProperty("MaxLength", out var maxLengthProp) ||
                     inputProp.TryGetProperty("maxLength", out maxLengthProp))
                     inputMaxLength = maxLengthProp.GetInt32();
+                if (inputProp.TryGetProperty("Kind", out var kindProp) || inputProp.TryGetProperty("kind", out kindProp))
+                    inputKind = ParseEnum<InputKind>(kindProp.GetString()!, "input kind");
+                if (inputProp.TryGetProperty("MinLeadMinutes", out var leadProp) || inputProp.TryGetProperty("minLeadMinutes", out leadProp))
+                    inputMinLead = leadProp.GetInt32();
+                if (inputProp.TryGetProperty("MaxDays", out var daysProp) || inputProp.TryGetProperty("maxDays", out daysProp))
+                    inputMaxDays = daysProp.GetInt32();
+                if (inputProp.TryGetProperty("DefaultHour", out var hourProp) || inputProp.TryGetProperty("defaultHour", out hourProp))
+                    inputDefaultHour = hourProp.GetInt32();
             }
 
 
@@ -398,6 +438,16 @@ public static class CliParser
             brandBadge = true;
         if (flags.TryGetValue("app-icon", out var appIconStr) && appIconStr != null)
             appIconPath = appIconStr;
+        if (flags.TryGetValue("design", out var designStr) && designStr != null)
+            design = ParseEnum<BillboardDesign>(designStr, "design");
+        if (flags.TryGetValue("title-aside", out var asideStr) && asideStr != null)
+            titleAside = asideStr;
+        if (flags.TryGetValue("hint", out var hintStr) && hintStr != null)
+            hint = hintStr;
+        if (flags.TryGetValue("note", out var noteStr) && noteStr != null)
+            note = noteStr;
+        if (boolFlags.Contains("countdown-ring"))
+            countdownRing = true;
         if (flags.TryGetValue("button-layout", out var layoutStr) && layoutStr != null)
             buttonLayout = ParseEnum<ToastButtonLayout>(layoutStr, "button layout");
         if (flags.TryGetValue("width", out var widthStr) && widthStr != null)
@@ -426,6 +476,7 @@ public static class CliParser
         {
             inputSpecified = true;
             inputLabel = inputLabelStr;
+            inputLabelGiven = true;
         }
         if (flags.TryGetValue("input-placeholder", out var inputPlaceholderStr) &&
             inputPlaceholderStr != null)
@@ -447,6 +498,29 @@ public static class CliParser
         {
             inputSpecified = true;
             inputMultiline = true;
+        }
+        if (flags.TryGetValue("input-kind", out var inputKindStr) && inputKindStr != null)
+        {
+            inputSpecified = true;
+            inputKind = ParseEnum<InputKind>(inputKindStr, "input kind");
+        }
+        if (flags.TryGetValue("input-min-lead-minutes", out var leadStr) && leadStr != null)
+        {
+            inputSpecified = true;
+            if (!int.TryParse(leadStr, out inputMinLead))
+                throw new ArgumentException("--input-min-lead-minutes must be a valid integer.");
+        }
+        if (flags.TryGetValue("input-max-days", out var daysStr) && daysStr != null)
+        {
+            inputSpecified = true;
+            if (!int.TryParse(daysStr, out inputMaxDays))
+                throw new ArgumentException("--input-max-days must be a valid integer.");
+        }
+        if (flags.TryGetValue("input-default-hour", out var hourStr) && hourStr != null)
+        {
+            inputSpecified = true;
+            if (!int.TryParse(hourStr, out inputDefaultHour))
+                throw new ArgumentException("--input-default-hour must be a valid integer.");
         }
         if (flags.TryGetValue("input-max-length", out var inputMaxLengthStr) &&
             inputMaxLengthStr != null)
@@ -510,12 +584,27 @@ public static class CliParser
         {
             if (!modal)
                 throw new ArgumentException("Input options require --modal.");
+            if (!inputLabelGiven && inputKind == InputKind.RestartTime)
+                inputLabel = "Restart time";
             if (string.IsNullOrWhiteSpace(inputLabel))
                 throw new ArgumentException("Input label cannot be empty.");
             if (inputMaxLength < 1 || inputMaxLength > 10000)
                 throw new ArgumentException("Input max length must be between 1 and 10000.");
             if ((inputDefault?.Length ?? 0) > inputMaxLength)
                 throw new ArgumentException("Input default value exceeds its max length.");
+            if (inputKind == InputKind.RestartTime)
+            {
+                if (design != BillboardDesign.Modern)
+                    throw new ArgumentException("A restarttime input needs --design Modern.");
+                if (inputMultiline)
+                    throw new ArgumentException("A restarttime input cannot be multiline.");
+                if (inputMinLead < 0 || inputMinLead > 1440)
+                    throw new ArgumentException("Input min lead minutes must be between 0 and 1440.");
+                if (inputMaxDays < 1 || inputMaxDays > 60)
+                    throw new ArgumentException("Input max days must be between 1 and 60.");
+                if (inputDefaultHour < 0 || inputDefaultHour > 23)
+                    throw new ArgumentException("Input default hour must be between 0 and 23.");
+            }
 
             input = new InputDefinition
             {
@@ -524,7 +613,11 @@ public static class CliParser
                 DefaultValue = inputDefault,
                 Required = inputRequired,
                 Multiline = inputMultiline,
-                MaxLength = inputMaxLength
+                MaxLength = inputMaxLength,
+                Kind = inputKind,
+                MinLeadMinutes = inputMinLead,
+                MaxDays = inputMaxDays,
+                DefaultHour = inputDefaultHour
             };
         }
 
@@ -546,6 +639,11 @@ public static class CliParser
             BrandBadge = brandBadge,
             AppIconPath = appIconPath,
             ButtonLayout = buttonLayout,
+            Design = design,
+            TitleAside = titleAside,
+            Hint = hint,
+            Note = note,
+            CountdownRing = countdownRing,
             Width = width,
             ShowInTaskbar = showInTaskbar,
             FlashTaskbar = flashTaskbar,

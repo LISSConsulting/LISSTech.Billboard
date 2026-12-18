@@ -6,7 +6,9 @@ public enum ButtonStyle
 {
     Ghost,
     Primary,
-    Danger
+    Danger,
+    /// <summary>Text link in the accent colour (Modern design; rendered as Ghost in Classic).</summary>
+    Link
 }
 
 public sealed class ButtonDefinition

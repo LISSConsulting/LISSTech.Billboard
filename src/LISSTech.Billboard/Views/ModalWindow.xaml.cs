@@ -14,9 +14,13 @@ namespace LISSTech.Billboard.Views;
 public partial class ModalWindow : Window
 {
     private readonly BillboardConfig _config;
+    private readonly IBillboardCard Card;
     private readonly DispatcherTimer? _timer;
     private BillboardResult? _result;
     private bool _closing;
+    private readonly bool _modern;
+    private Window? _scrim;
+    private Color _frameBorder;
 
     public BillboardResult Result => _result ?? BillboardResult.FromDismiss();
 
@@ -28,17 +32,42 @@ public partial class ModalWindow : Window
         Icon = AppIdentity.WindowIconFor(config);
         SourceInitialized += (_, _) => AppIdentity.ApplyToWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle);
 
+        var modern = config.Design == BillboardDesign.Modern;
+        _modern = modern;
+        Card = modern ? new ModernCard() : new NotificationCard();
+        Card.IsModal = true;
+        if (modern)
+            ((ModernCard)Card).DrawsBorder = !NativeFrame.SupportsRoundedCorners;
+        ModalContainer.Child = (UIElement)Card;
+
         var isDark = ThemeService.IsDark(theme);
-        ModalContainer.Background = FindResource($"Card.Background.{theme}") as Brush ??
-            (isDark ? Brushes.Black : Brushes.White);
+        if (modern)
+        {
+            // Modern: the dialog is its own small, opaque window (DWM rounds it and draws the border and
+            // shadow on Windows 11). The dimming scrim is a separate see-through window behind it.
+            var palette = ModernPalette.For(isDark, config.Type);
+            _frameBorder = palette.CardBorder;
+            AllowsTransparency = false;
+            Background = new SolidColorBrush(palette.Surface);
+            SizeToContent = SizeToContent.WidthAndHeight;
+            Backdrop.Visibility = Visibility.Collapsed;
+            ModalContainer.Width = 640;
+            ModalContainer.CornerRadius = new CornerRadius(0);
+            ModalContainer.Background = new SolidColorBrush(palette.Surface);
+            ModalContainer.ClipToBounds = false;
+        }
+        else
+        {
+            ModalContainer.Background = FindResource($"Card.Background.{theme}") as Brush ??
+                (isDark ? Brushes.Black : Brushes.White);
+        }
 
         Card.Config = config;
         Card.Theme = theme;
-        Card.IsModal = true;
 
         Card.ButtonClicked += (_, e) =>
         {
-            _result = BillboardResult.FromButton(e.Button, e.Index, Card.InputText);
+            _result = BillboardResult.FromButton(e.Button, e.Index, Card.InputText, Card.RestartAt);
             AnimateOut();
         };
 
@@ -62,22 +91,75 @@ public partial class ModalWindow : Window
             };
         }
 
-        // Hide all content before the window is positioned
-        Backdrop.Opacity = 0;
-        ModalContainer.Opacity = 0;
-
-        // Size to work area immediately (avoids resize flash)
         var work = ScreenHelper.GetPrimaryWorkArea();
-        Left = work.Left;
-        Top = work.Top;
-        Width = work.Width;
-        Height = work.Height;
+        if (modern)
+        {
+            ShowScrim(work);
+            SourceInitialized += (_, _) =>
+                NativeFrame.Apply(new System.Windows.Interop.WindowInteropHelper(this).Handle, _frameBorder);
+            // Centre until the first frame; later size changes (an inline message wrapping) grow the dialog
+            // downwards instead of making it jump, and only keep its bottom edge on screen.
+            var shown = false;
+            SizeChanged += (_, _) =>
+            {
+                Left = work.Left + (work.Width - ActualWidth) / 2;
+                Top = shown
+                    ? Math.Max(work.Top, Math.Min(Top, work.Bottom - ActualHeight))
+                    : work.Top + (work.Height - ActualHeight) / 2;
+            };
+            Closed += (_, _) => _scrim?.Close();
+            ContentRendered += (_, _) =>
+            {
+                shown = true;
+                _timer?.Start();
+            };
+        }
+        else
+        {
+            // Hide all content before the window is positioned
+            Backdrop.Opacity = 0;
+            ModalContainer.Opacity = 0;
 
-        // Animate in once layout is done; start timeout after animation completes
-        ContentRendered += (_, _) => AnimateIn();
+            // Size to work area immediately (avoids resize flash)
+            Left = work.Left;
+            Top = work.Top;
+            Width = work.Width;
+            Height = work.Height;
+
+            // Animate in once layout is done; start timeout after animation completes
+            ContentRendered += (_, _) => AnimateIn();
+        }
 
         // Keyboard accessibility
         PreviewKeyDown += OnPreviewKeyDown;
+    }
+
+    // A separate window dims the desktop (and a click on it dismisses), so the dialog itself stays opaque.
+    private void ShowScrim(Rect work)
+    {
+        _scrim = new Window
+        {
+            WindowStyle = WindowStyle.None,
+            AllowsTransparency = true,
+            Background = new SolidColorBrush(Color.FromArgb(0x40, 0, 0, 0)),
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            Topmost = true,
+            ResizeMode = ResizeMode.NoResize,
+            Left = work.Left,
+            Top = work.Top,
+            Width = work.Width,
+            Height = work.Height,
+            Opacity = 0
+        };
+        _scrim.MouseDown += (_, _) =>
+        {
+            _result = BillboardResult.FromDismiss();
+            AnimateOut();
+        };
+        _scrim.Show();
+        _scrim.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(250)));
+        Owner = _scrim;
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -91,15 +173,8 @@ public partial class ModalWindow : Window
         else if (e.Key == Key.Enter)
         {
             // Activate the primary button (Tag=0) if one exists
-            foreach (var child in LogicalTreeHelper.GetChildren(Card.ButtonPanel))
-            {
-                if (child is System.Windows.Controls.Button btn && btn.Tag is int idx && idx == 0)
-                {
-                    btn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-                    e.Handled = true;
-                    break;
-                }
-            }
+            if (Card.ActivatePrimary())
+                e.Handled = true;
         }
     }
 
@@ -154,6 +229,11 @@ public partial class ModalWindow : Window
     {
         _closing = true;
         _timer?.Stop();
+        if (_modern)
+        {
+            Close();
+            return;
+        }
 
         var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(200));
         fadeOut.Completed += (_, _) => Close();
