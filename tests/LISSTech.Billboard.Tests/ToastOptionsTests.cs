@@ -505,3 +505,59 @@ public class ModernDesignTests
         Assert.Equal(expected, ToastBehavior.RingFraction(TimeSpan.FromSeconds(remaining), TimeSpan.FromSeconds(total)), 6);
     }
 }
+
+public class TextFlowTests
+{
+    private const string N = "\u00A0";
+
+    [Theory]
+    [InlineData("Time to restart", "Time to" + N + "restart")]
+    [InlineData("New updates wait until it's done.", "New updates wait until it's" + N + "done.")]
+    [InlineData("Restart", "Restart")]
+    [InlineData("see supercalifragilistic", "see supercalifragilistic")]      // last word longer than 12
+    [InlineData("exactly twelve!", "exactly" + N + "twelve!")]
+    [InlineData("ends with space ", "ends with" + N + "space ")]
+    public void Apply_BindsTheLastTwoWordsWhenTheLastWordIsShort(string input, string expected)
+    {
+        Assert.Equal(expected, TextFlow.Apply(input));
+    }
+
+    [Theory]
+    // A number and its unit never split; when they end the text, the word before them is bound too.
+    [InlineData("check back in about 6 hours.", "check back in about" + N + "6" + N + "hours.")]
+    [InlineData("in 10 minutes and 1 minute", "in 10" + N + "minutes and" + N + "1" + N + "minute")]
+    [InlineData("Tonight at 8:00 PM or 9 am today", "Tonight at 8:00" + N + "PM or 9" + N + "am" + N + "today")]
+    [InlineData("about 3 days later in 2 dayz", "about 3" + N + "days later in 2" + N + "dayz")]
+    public void Apply_KeepsNumbersWithTheirUnit(string input, string expected)
+    {
+        Assert.Equal(expected, TextFlow.Apply(input));
+    }
+
+    [Fact]
+    public void ApplyMarkdown_BindsEveryParagraphAndListItemButNotTheListMarker()
+    {
+        var input = "First paragraph is done.\n\nSecond one ends here.\nstill second para\n- Edge\n- two words";
+        var expected = "First paragraph is" + N + "done.\n\nSecond one ends here.\nstill second" + N + "para\n- Edge\n- two" + N + "words";
+        Assert.Equal(expected, TextFlow.ApplyMarkdown(input));
+    }
+
+    [Fact]
+    public void ApplyMarkdown_EmphasisMarkersDoNotCountTowardsWordLength()
+    {
+        Assert.Equal("choose **Schedule" + N + "restart**.", TextFlow.ApplyMarkdown("choose **Schedule restart**."));
+    }
+
+    [Fact]
+    public void ApplyMarkdown_PreservesCarriageReturns()
+    {
+        Assert.Equal("one" + N + "two\r\n\r\nthree" + N + "four\r", TextFlow.ApplyMarkdown("one two\r\n\r\nthree four\r"));
+    }
+
+    [Fact]
+    public void Apply_NullAndEmpty_AreSafe()
+    {
+        Assert.Equal("", TextFlow.Apply(null));
+        Assert.Equal("", TextFlow.Apply(""));
+        Assert.Equal("", TextFlow.ApplyMarkdown(null));
+    }
+}

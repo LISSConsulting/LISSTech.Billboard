@@ -63,7 +63,8 @@ public partial class ModernCard : UserControl, IBillboardCard
     public void SetCountdown(string text, double fraction)
     {
         RingText.Text = text;
-        RingArc.Data = GlyphFactory.RingArc(fraction, 25.5, 28);
+        RingText.FontSize = text.Length > 4 ? 16 : 20;
+        RingArc.Data = GlyphFactory.RingArc(fraction, 29, 32);
     }
 
     public bool ActivatePrimary()
@@ -74,6 +75,10 @@ public partial class ModernCard : UserControl, IBillboardCard
         button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         return true;
     }
+
+    // Toast rows below the body (buttons, links, note, footer) line up with the text column.
+    private double TextIndent =>
+        !IsModal && VisualHost.Visibility == Visibility.Visible ? VisualHost.Width + VisualHost.Margin.Right : 0;
 
     private IEnumerable<Button> AllButtons() =>
         ToastButtons.Children.OfType<Button>()
@@ -127,13 +132,13 @@ public partial class ModernCard : UserControl, IBillboardCard
             closePath.Stroke = body;
 
         // Title
-        TitleBlock.Text = config.Title;
+        TitleBlock.Text = TextFlow.Apply(config.Title);
         TitleBlock.Foreground = text;
         TitleBlock.FontFamily = modal ? (FontFamily)FindResource("DisplayFont") : (FontFamily)FindResource("UiFont");
         TitleBlock.FontSize = modal ? 24 : 17;
         TitleBlock.FlowDirection = TextDirectionService.GetFlowDirection(config.Title);
         TitleBlock.Language = TextDirectionService.GetLanguage(config.Title);
-        AsideBlock.Text = config.TitleAside ?? "";
+        AsideBlock.Text = TextFlow.Apply(config.TitleAside);
         AsideBlock.Visibility = string.IsNullOrWhiteSpace(config.TitleAside) ? Visibility.Collapsed : Visibility.Visible;
         AsideBlock.Foreground = body;
 
@@ -158,7 +163,7 @@ public partial class ModernCard : UserControl, IBillboardCard
 
     private static void SetMuted(TextBlock block, string? value, Brush foreground)
     {
-        block.Text = value ?? "";
+        block.Text = TextFlow.Apply(value);
         block.Foreground = foreground;
         block.Visibility = string.IsNullOrWhiteSpace(value) ? Visibility.Collapsed : Visibility.Visible;
         if (!string.IsNullOrWhiteSpace(value))
@@ -187,7 +192,7 @@ public partial class ModernCard : UserControl, IBillboardCard
 
         // Paragraphs are separated by spacing, never by blank lines.
         var gap = modal ? 10 : 8;
-        var blocks = MarkdownParser.ParseBlocks(message).ToList();
+        var blocks = MarkdownParser.ParseBlocks(TextFlow.ApplyMarkdown(message)).ToList();
         for (var i = 0; i < blocks.Count; i++)
         {
             blocks[i].Margin = new Thickness(0, 0, 0, i < blocks.Count - 1 ? gap : 0);
@@ -228,10 +233,10 @@ public partial class ModernCard : UserControl, IBillboardCard
             RingHost.Visibility = Visibility.Visible;
             VisualImage.Visibility = Visibility.Collapsed;
             VisualHost.Visibility = Visibility.Visible;
-            VisualHost.Width = 56;
+            VisualHost.Width = 64;
             VisualHost.Margin = new Thickness(0, 2, 14, 0);
             VisualHost.VerticalAlignment = VerticalAlignment.Top;
-            RingTrack.Width = RingTrack.Height = 51;
+            RingTrack.Width = RingTrack.Height = 58;
             RingTrack.Stroke = new SolidColorBrush(Color.FromArgb(0x33, warn.R, warn.G, warn.B));
             RingArc.Stroke = new SolidColorBrush(warn);
             RingText.Foreground = text;
@@ -405,14 +410,16 @@ public partial class ModernCard : UserControl, IBillboardCard
         ToastButtonArea.Visibility = buttons.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         // The button area closes the card unless a note or footer follows it.
         var closesCard = string.IsNullOrWhiteSpace(config.Note) && string.IsNullOrWhiteSpace(config.FooterText);
-        ToastButtonArea.Margin = new Thickness(18, 0, 18, closesCard ? 6 : 0);
-        ToastLinks.Margin = new Thickness(0, ToastButtons.Children.Count > 0 ? -2 : 0, 0, 0);
+        ToastButtonArea.Margin = new Thickness(18 + TextIndent, 0, 18, closesCard ? 6 : 0);
+        ToastNoteBlock.Margin = new Thickness(18 + TextIndent, 4, 18, 14);
+        // The link's own 4 px padding is pulled back so its text lines up with the title and body.
+        ToastLinks.Margin = new Thickness(-4, ToastButtons.Children.Count > 0 ? -2 : 0, 0, 0);
     }
 
     private void ApplyFooter(BillboardConfig config, bool modal, Brush divider, Brush body)
     {
         var hasFooterText = !string.IsNullOrWhiteSpace(config.FooterText);
-        FooterBlock.Text = config.FooterText ?? "";
+        FooterBlock.Text = TextFlow.Apply(config.FooterText);
         FooterBlock.Foreground = body;
         FooterBlock.Visibility = hasFooterText ? Visibility.Visible : Visibility.Collapsed;
         FooterBorder.BorderBrush = divider;
@@ -429,7 +436,7 @@ public partial class ModernCard : UserControl, IBillboardCard
         {
             FooterBorder.Visibility = hasFooterText ? Visibility.Visible : Visibility.Collapsed;
             FooterBorder.BorderThickness = new Thickness(0);
-            FooterBorder.Padding = new Thickness(18, 4, 18, 14);
+            FooterBorder.Padding = new Thickness(18 + TextIndent, 4, 18, 14);
             FooterBorder.Margin = new Thickness(0);
         }
     }

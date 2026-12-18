@@ -48,11 +48,12 @@
 
         <Grid x:Name="VisualHost" Grid.Column="0" VerticalAlignment="Top" Margin="0,2,16,0">
           <Image x:Name="VisualImage" Stretch="Uniform" />
-          <Grid x:Name="RingHost" Width="56" Height="56" Visibility="Collapsed">
+          <Grid x:Name="RingHost" Width="64" Height="64" Visibility="Collapsed">
             <Ellipse x:Name="RingTrack" StrokeThickness="5" />
             <Path x:Name="RingArc" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
             <TextBlock x:Name="RingText" HorizontalAlignment="Center" VerticalAlignment="Center"
-                       FontFamily="{StaticResource UiFont}" FontSize="13.5" FontWeight="SemiBold" />
+                       FontFamily="{StaticResource UiFont}" FontSize="20" FontWeight="SemiBold"
+                       Typography.NumeralAlignment="Tabular" />
           </Grid>
         </Grid>
 
@@ -114,7 +115,7 @@
 
       <!-- Toast: buttons under the text, then the italic note -->
       <StackPanel x:Name="ToastButtonArea" Grid.Row="2" Margin="18,0,18,0" Visibility="Collapsed">
-        <WrapPanel x:Name="ToastButtons" Orientation="Horizontal" />
+        <WrapPanel x:Name="ToastButtons" Orientation="Horizontal" Margin="0,0,-8,0" />
         <WrapPanel x:Name="ToastLinks" Orientation="Horizontal" Margin="0,6,0,0" />
       </StackPanel>
       <TextBlock x:Name="ToastNoteBlock" Grid.Row="3" Margin="18,4,18,14" TextWrapping="Wrap"
