@@ -22,6 +22,7 @@ public partial class ModernCard : UserControl, IBillboardCard
     private const double ToastTextWidth = 300;
 
     private BillboardConfig? _config;
+    private ModernPalette? _palette;
     private ThemeMode _theme = ThemeMode.Light;
 
     public event EventHandler<ButtonClickedEventArgs>? ButtonClicked;
@@ -89,28 +90,19 @@ public partial class ModernCard : UserControl, IBillboardCard
 
     private void Apply(BillboardConfig config)
     {
-        var themeName = Theme.ToString();
         var dark = ThemeService.IsDark(Theme);
-        var artistic = ThemeService.IsArtistic(Theme);
-        var contrast = ThemeService.ContrastVariant(Theme);
-        var type = config.Type.ToString();
-
-        var text = BrushOf($"Text.Primary.{themeName}", dark ? Colors.White : Color.FromRgb(0x11, 0x11, 0x11));
-        var body = BrushOf($"Text.Body.{themeName}", dark ? Color.FromRgb(0xC8, 0xCC, 0xD8) : Color.FromRgb(0x44, 0x44, 0x44));
-        var accent = ColorOf(artistic ? $"Theme.Accent.{themeName}" : $"{type}.Accent", Color.FromRgb(0x2E, 0x71, 0xB8));
-        var label = artistic ? accent : ColorOf($"{type}.Label.{themeName}", accent);
-        var divider = new SolidColorBrush(dark ? Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x24, 0x00, 0x00, 0x00));
-        divider.Freeze();
-
-        Root.Background = (artistic
-                ? TryFindResource($"Card.Background.{themeName}")
-                : TryFindResource($"{type}.CardBg.{themeName}") ?? TryFindResource($"Card.Background.{themeName}")) as Brush
-            ?? new SolidColorBrush(dark ? Color.FromRgb(0x1C, 0x20, 0x30) : Colors.White);
-        Root.BorderBrush = (artistic
-            ? TryFindResource($"Theme.Border.{themeName}")
-            : TryFindResource($"{type}.Border.{themeName}")) as Brush ?? divider;
-
+        var palette = ModernPalette.For(dark, config.Type);
+        _palette = palette;
         var modal = IsModal;
+
+        // Every surface is a fixed, fully opaque colour (see ModernPalette); the window itself is
+        // see-through only at its rounded corners.
+        Root.Background = Solid(palette.Surface);
+        Root.BorderBrush = Solid(palette.CardBorder);
+        var divider = Solid(palette.Divider);
+        var body = Solid(palette.Body);
+        var muted = Solid(palette.Muted);
+
         ContentHost.MaxWidth = modal ? ModalTextWidth : ToastTextWidth;
         if (modal)
             ContentHost.Width = ModalTextWidth;
@@ -119,28 +111,28 @@ public partial class ModernCard : UserControl, IBillboardCard
         BrandLabel.Text = !string.IsNullOrWhiteSpace(config.HeaderLabel)
             ? config.HeaderLabel
             : string.IsNullOrWhiteSpace(config.Branding?.Name) ? AppIdentity.DefaultBrand : config.Branding!.Name;
-        BrandLabel.Foreground = body;
+        BrandLabel.Foreground = Solid(palette.Brand);
         HeaderBorder.Padding = modal ? new Thickness(28, 12, 14, 12) : new Thickness(18, 12, 10, 6);
         HeaderBorder.BorderThickness = modal ? new Thickness(0, 0, 0, 1) : new Thickness(0);
         HeaderBorder.BorderBrush = divider;
-        HeaderBorder.Background = modal
-            ? new SolidColorBrush(dark ? Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x0A, 0x00, 0x00, 0x00))
-            : Brushes.Transparent;
+        HeaderBorder.Background = Solid(modal ? palette.HeaderSurface : palette.Surface);
         ApplyBrandLogo(config.Branding?.Logo);
-        CloseButton.Style = (Style?)TryFindResource($"CloseButton.{contrast}");
+        var headerColor = modal ? palette.HeaderSurface : palette.Surface;
+        CloseButton.Style = BuildStyle(headerColor, palette.HoverTint, palette.PressedTint, headerColor, palette.Body);
+        CloseButton.Padding = new Thickness(0);
         if (CloseButton.Content is System.Windows.Shapes.Path closePath)
             closePath.Stroke = body;
 
         // Title
         TitleBlock.Text = TextFlow.Apply(config.Title);
-        TitleBlock.Foreground = text;
+        TitleBlock.Foreground = Solid(palette.Title);
         TitleBlock.FontFamily = modal ? (FontFamily)FindResource("DisplayFont") : (FontFamily)FindResource("UiFont");
         TitleBlock.FontSize = modal ? 24 : 17;
         TitleBlock.FlowDirection = TextDirectionService.GetFlowDirection(config.Title);
         TitleBlock.Language = TextDirectionService.GetLanguage(config.Title);
         AsideBlock.Text = TextFlow.Apply(config.TitleAside);
         AsideBlock.Visibility = string.IsNullOrWhiteSpace(config.TitleAside) ? Visibility.Collapsed : Visibility.Visible;
-        AsideBlock.Foreground = body;
+        AsideBlock.Foreground = muted;
 
         // Body geometry
         BodyGrid.Margin = modal ? new Thickness(28, 14, 28, 6) : new Thickness(18, 6, 18, config.Buttons.Count > 0 ? 12 : 14);
@@ -149,16 +141,16 @@ public partial class ModernCard : UserControl, IBillboardCard
         ApplyMessage(config.Message);
 
         // Hint / note
-        SetMuted(HintBlock, config.Hint, body);
-        SetMuted(ModalNoteBlock, modal ? config.Note : null, body);
-        SetMuted(ToastNoteBlock, modal ? null : (config.Buttons.Count > 0 ? config.Note : null), body);
+        SetMuted(HintBlock, config.Hint, muted);
+        SetMuted(ModalNoteBlock, modal ? config.Note : null, muted);
+        SetMuted(ToastNoteBlock, modal ? null : (config.Buttons.Count > 0 ? config.Note : null), muted);
         if (!modal && config.Buttons.Count == 0)
-            SetMuted(ModalNoteBlock, config.Note, body);
+            SetMuted(ModalNoteBlock, config.Note, muted);
 
-        ApplyInput(config.Input, themeName, dark, text, body);
-        ApplyVisual(config, themeName, contrast, dark, accent, label, body, text);
-        ApplyButtons(config, dark, artistic, type, themeName, accent, label, text, divider);
-        ApplyFooter(config, modal, divider, body);
+        ApplyInput(config.Input, palette);
+        ApplyVisual(config, palette);
+        ApplyButtons(config, palette);
+        ApplyFooter(config, modal, palette);
     }
 
     private static void SetMuted(TextBlock block, string? value, Brush foreground)
@@ -175,15 +167,15 @@ public partial class ModernCard : UserControl, IBillboardCard
 
     private void ApplyMessage(string message)
     {
-        var themeName = Theme.ToString();
         var direction = TextDirectionService.GetFlowDirection(message);
         var modal = IsModal;
+        var palette = _palette ?? ModernPalette.For(ThemeService.IsDark(Theme), _config?.Type ?? NotificationType.Info);
         var doc = new FlowDocument
         {
             FontFamily = (FontFamily)FindResource("UiFont"),
             FontSize = modal ? 15 : 13.5,
             LineHeight = modal ? 22 : 19,
-            Foreground = BrushOf($"Text.Body.{themeName}", Colors.Gray),
+            Foreground = Solid(palette.Body),
             PagePadding = new Thickness(0),
             FlowDirection = direction,
             Language = TextDirectionService.GetLanguage(message),
@@ -220,26 +212,23 @@ public partial class ModernCard : UserControl, IBillboardCard
         ImageService.DownloadAndCacheAsync(logoPath!, 96, loaded => BrandLogo.Source = loaded);
     }
 
-    private void ApplyVisual(
-        BillboardConfig config, string themeName, string contrast, bool dark,
-        Color accent, Color label, Brush body, Brush text)
+    private void ApplyVisual(BillboardConfig config, ModernPalette palette)
     {
         var modal = IsModal;
         var ring = config.CountdownRing && config.CountdownTo.HasValue && !modal;
 
         if (ring)
         {
-            var warn = ColorOf("Warn.Accent", Color.FromRgb(0xC4, 0x9A, 0x2A));
             RingHost.Visibility = Visibility.Visible;
             VisualImage.Visibility = Visibility.Collapsed;
             VisualHost.Visibility = Visibility.Visible;
             VisualHost.Width = 64;
             VisualHost.Margin = new Thickness(0, 2, 14, 0);
             VisualHost.VerticalAlignment = VerticalAlignment.Top;
-            RingTrack.Width = RingTrack.Height = 58;
-            RingTrack.Stroke = new SolidColorBrush(Color.FromArgb(0x33, warn.R, warn.G, warn.B));
-            RingArc.Stroke = new SolidColorBrush(warn);
-            RingText.Foreground = text;
+            RingTrack.Width = RingTrack.Height = 63;   // the stroke sits inside the bounds: radius 29 like the arc
+            RingTrack.Stroke = Solid(palette.RingTrack);
+            RingArc.Stroke = Solid(palette.RingArc);
+            RingText.Foreground = Solid(palette.RingText);
             SetCountdown(ToastBehavior.FormatRemaining(ToastBehavior.ToUtc(config.CountdownTo!.Value) - DateTime.UtcNow), 1);
             return;
         }
@@ -261,10 +250,8 @@ public partial class ModernCard : UserControl, IBillboardCard
         VisualHost.VerticalAlignment = modal ? VerticalAlignment.Center : VerticalAlignment.Top;
         VisualImage.Width = VisualImage.Height = size;
 
-        var tile = new SolidColorBrush(Color.FromArgb(dark ? (byte)0x33 : (byte)0x1F, accent.R, accent.G, accent.B));
-        var stroke = new SolidColorBrush(label);
-        tile.Freeze();
-        stroke.Freeze();
+        var tile = Solid(palette.Disc);
+        var stroke = Solid(palette.Glyph);
 
         if (string.IsNullOrWhiteSpace(source))
         {
@@ -277,7 +264,7 @@ public partial class ModernCard : UserControl, IBillboardCard
             VisualImage.Source = GlyphFactory.Restart(tile, stroke);
             return;
         }
-        LoadIllustration(source!, contrast, config);
+        LoadIllustration(source!, ThemeService.IsDark(Theme) ? "Dark" : "Light", config);
     }
 
     private static string TypeIconKey(NotificationType type) => type switch
@@ -327,7 +314,7 @@ public partial class ModernCard : UserControl, IBillboardCard
         }
     }
 
-    private void ApplyInput(InputDefinition? input, string themeName, bool dark, Brush text, Brush body)
+    private void ApplyInput(InputDefinition? input, ModernPalette palette)
     {
         if (input == null || !IsModal)
         {
@@ -338,9 +325,9 @@ public partial class ModernCard : UserControl, IBillboardCard
 
         InputPanel.Visibility = Visibility.Visible;
         InputLabel.Text = input.Required ? $"{input.Label} *" : input.Label;
-        InputLabel.Foreground = text;
+        InputLabel.Foreground = Solid(palette.Title);
         InputPlaceholder.Text = input.Placeholder ?? "";
-        InputPlaceholder.Foreground = body;
+        InputPlaceholder.Foreground = Solid(palette.Placeholder);
         InputBox.MaxLength = input.MaxLength;
         InputBox.AcceptsReturn = input.Multiline;
         InputBox.TextWrapping = input.Multiline ? TextWrapping.Wrap : TextWrapping.NoWrap;
@@ -350,12 +337,13 @@ public partial class ModernCard : UserControl, IBillboardCard
         InputBox.Padding = input.Multiline ? new Thickness(11, 8, 11, 8) : new Thickness(11, 0, 11, 0);
         InputBox.VerticalContentAlignment = input.Multiline ? VerticalAlignment.Top : VerticalAlignment.Center;
         InputBox.Text = input.DefaultValue ?? "";
-        InputBox.Foreground = text;
-        InputBox.CaretBrush = text;
-        InputFrame.Background = TryFindResource($"Input.Background.{themeName}") as Brush
-            ?? new SolidColorBrush(dark ? Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF) : Colors.White);
-        InputFrame.BorderBrush = new SolidColorBrush(OutlineColor(dark));
+        InputBox.Foreground = Solid(palette.Title);
+        InputBox.CaretBrush = Solid(palette.Title);
+        InputBox.Background = Brushes.Transparent;   // the rounded frame behind it is the opaque surface
+        InputFrame.Background = Solid(palette.InputSurface);
+        InputFrame.BorderBrush = Solid(palette.InputBorder);
         InputFrame.BorderThickness = new Thickness(1);
+        InputValidation.Foreground = Solid(palette.Error);
 
         var sample = input.DefaultValue ?? input.Placeholder ?? input.Label;
         var direction = TextDirectionService.GetFlowDirection(sample);
@@ -369,9 +357,7 @@ public partial class ModernCard : UserControl, IBillboardCard
         InputPlaceholder.Visibility = InputBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void ApplyButtons(
-        BillboardConfig config, bool dark, bool artistic, string type, string themeName,
-        Color accent, Color label, Brush text, Brush divider)
+    private void ApplyButtons(BillboardConfig config, ModernPalette palette)
     {
         ToastButtons.Children.Clear();
         ToastLinks.Children.Clear();
@@ -379,7 +365,7 @@ public partial class ModernCard : UserControl, IBillboardCard
 
         var buttons = new List<(Button Button, ButtonStyle Style)>();
         for (var i = 0; i < config.Buttons.Count; i++)
-            buttons.Add((CreateButton(config.Buttons[i], i, dark, artistic, type, themeName, accent, label, text), config.Buttons[i].Style));
+            buttons.Add((CreateButton(config.Buttons[i], i, palette), config.Buttons[i].Style));
 
         if (IsModal)
         {
@@ -416,13 +402,14 @@ public partial class ModernCard : UserControl, IBillboardCard
         ToastLinks.Margin = new Thickness(-4, ToastButtons.Children.Count > 0 ? -2 : 0, 0, 0);
     }
 
-    private void ApplyFooter(BillboardConfig config, bool modal, Brush divider, Brush body)
+    private void ApplyFooter(BillboardConfig config, bool modal, ModernPalette palette)
     {
         var hasFooterText = !string.IsNullOrWhiteSpace(config.FooterText);
         FooterBlock.Text = TextFlow.Apply(config.FooterText);
-        FooterBlock.Foreground = body;
+        FooterBlock.Foreground = Solid(palette.Muted);
         FooterBlock.Visibility = hasFooterText ? Visibility.Visible : Visibility.Collapsed;
-        FooterBorder.BorderBrush = divider;
+        FooterBorder.BorderBrush = Solid(palette.Divider);
+        FooterBorder.Background = Solid(palette.Surface);
 
         if (modal)
         {
@@ -443,9 +430,7 @@ public partial class ModernCard : UserControl, IBillboardCard
 
     // ── Buttons ──────────────────────────────────────────────────────────────
 
-    private Button CreateButton(
-        ButtonDefinition definition, int index, bool dark, bool artistic, string type, string themeName,
-        Color accent, Color label, Brush text)
+    private Button CreateButton(ButtonDefinition definition, int index, ModernPalette palette)
     {
         var direction = TextDirectionService.GetFlowDirection(definition.Label);
         var button = new Button
@@ -458,47 +443,21 @@ public partial class ModernCard : UserControl, IBillboardCard
             Padding = definition.Style == ButtonStyle.Link ? new Thickness(4, 7, 4, 7) : new Thickness(16, 7, 16, 7),
             Style = definition.Style switch
             {
-                ButtonStyle.Primary => FilledStyle(
-                    accent,
-                    ColorOf(artistic ? $"Theme.AccentHover.{themeName}" : $"{type}.AccentHover", accent),
-                    ColorOf(artistic ? $"Theme.AccentPressed.{themeName}" : $"{type}.AccentPressed", accent),
-                    ColorOf(artistic ? $"Theme.Border.{themeName}" : $"{type}.AccentBorder", accent)),
-                ButtonStyle.Danger => FilledStyle(
-                    ColorOf("Critical.Accent", Color.FromRgb(0xDA, 0x56, 0x57)),
-                    ColorOf("Critical.AccentHover", Color.FromRgb(0xE0, 0x6A, 0x6B)),
-                    ColorOf("Critical.AccentPressed", Color.FromRgb(0xB8, 0x3A, 0x3B)),
-                    ColorOf("Critical.AccentBorder", Color.FromRgb(0xB8, 0x3A, 0x3B))),
-                ButtonStyle.Link => LinkStyle(label, dark),
-                _ => OutlineStyle(dark, text)
+                ButtonStyle.Primary => BuildStyle(palette.PrimaryFill, palette.PrimaryHover, palette.PrimaryPressed, palette.PrimaryBorder, palette.PrimaryText),
+                ButtonStyle.Danger => BuildStyle(palette.DangerFill, palette.DangerHover, palette.DangerPressed, palette.DangerBorder, palette.DangerText),
+                ButtonStyle.Link => BuildStyle(palette.Surface, palette.HoverTint, palette.PressedTint, palette.Surface, palette.Link),
+                _ => BuildStyle(palette.Surface, palette.HoverTint, palette.PressedTint, palette.OutlineBorder, palette.OutlineText)
             }
         };
         button.Click += OnButtonClick;
         return button;
     }
 
-    private static Color OutlineColor(bool dark) =>
-        dark ? Color.FromRgb(0x84, 0x8B, 0x9C) : Color.FromRgb(0x87, 0x8D, 0x96);
-
-    private static Style FilledStyle(Color bg, Color hover, Color pressed, Color border)
+    private static SolidColorBrush Solid(Color color)
     {
-        var luminance = 0.299 * bg.R + 0.587 * bg.G + 0.114 * bg.B;
-        var fg = luminance > 128 ? Color.FromRgb(0x1A, 0x1A, 0x1A) : Colors.White;
-        return BuildStyle(bg, hover, pressed, border, fg);
-    }
-
-    private static Style OutlineStyle(bool dark, Brush text)
-    {
-        var fg = text is SolidColorBrush solid ? solid.Color : (dark ? Colors.White : Colors.Black);
-        var tint = Color.FromArgb(dark ? (byte)0x1F : (byte)0x14, fg.R, fg.G, fg.B);
-        var press = Color.FromArgb(dark ? (byte)0x33 : (byte)0x24, fg.R, fg.G, fg.B);
-        return BuildStyle(Colors.Transparent, tint, press, OutlineColor(dark), fg);
-    }
-
-    private static Style LinkStyle(Color label, bool dark)
-    {
-        var tint = Color.FromArgb(0x1A, label.R, label.G, label.B);
-        var press = Color.FromArgb(0x2E, label.R, label.G, label.B);
-        return BuildStyle(Colors.Transparent, tint, press, Colors.Transparent, label);
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     private static Style BuildStyle(Color bg, Color hover, Color pressed, Color border, Color fg)
@@ -507,15 +466,15 @@ public partial class ModernCard : UserControl, IBillboardCard
         style.Setters.Add(new Setter(Control.FocusVisualStyleProperty, null));
 
         var root = new FrameworkElementFactory(typeof(Border)) { Name = "Root" };
-        root.SetValue(Border.BackgroundProperty, new SolidColorBrush(bg));
-        root.SetValue(Border.BorderBrushProperty, new SolidColorBrush(border));
+        root.SetValue(Border.BackgroundProperty, Solid(bg));
+        root.SetValue(Border.BorderBrushProperty, Solid(border));
         root.SetValue(Border.BorderThicknessProperty, new Thickness(1));
         root.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
         root.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
         root.SetValue(TextElement.FontFamilyProperty, new FontFamily("Segoe UI Variable Text, Segoe UI, Tahoma"));
         root.SetValue(TextElement.FontWeightProperty, FontWeights.SemiBold);
         root.SetValue(TextElement.FontSizeProperty, 13.5);
-        root.SetValue(TextElement.ForegroundProperty, new SolidColorBrush(fg));
+        root.SetValue(TextElement.ForegroundProperty, Solid(fg));
 
         var content = new FrameworkElementFactory(typeof(ContentPresenter));
         content.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
@@ -525,11 +484,11 @@ public partial class ModernCard : UserControl, IBillboardCard
         var template = new ControlTemplate(typeof(Button)) { VisualTree = root };
 
         var over = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        over.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(hover), "Root"));
+        over.Setters.Add(new Setter(Border.BackgroundProperty, Solid(hover), "Root"));
         template.Triggers.Add(over);
 
         var down = new Trigger { Property = System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty, Value = true };
-        down.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(pressed), "Root"));
+        down.Setters.Add(new Setter(Border.BackgroundProperty, Solid(pressed), "Root"));
         template.Triggers.Add(down);
 
         var focus = new Trigger { Property = UIElement.IsKeyboardFocusedProperty, Value = true };
@@ -571,11 +530,4 @@ public partial class ModernCard : UserControl, IBillboardCard
             InputValidation.Visibility = Visibility.Collapsed;
     }
 
-    // ── Resources ────────────────────────────────────────────────────────────
-
-    private Brush BrushOf(string key, Color fallback) =>
-        TryFindResource(key) as Brush ?? new SolidColorBrush(fallback);
-
-    private Color ColorOf(string key, Color fallback) =>
-        (TryFindResource(key) as SolidColorBrush)?.Color ?? fallback;
 }

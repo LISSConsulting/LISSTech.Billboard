@@ -73,7 +73,7 @@
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="TitleBlock" TextWrapping="Wrap" FontWeight="SemiBold" />
             <TextBlock x:Name="AsideBlock" Grid.Column="1" VerticalAlignment="Bottom" Margin="12,0,0,3"
-                       FontFamily="{StaticResource UiFont}" FontSize="12.5" Opacity="0.82" />
+                       FontFamily="{StaticResource UiFont}" FontSize="12.5" />
           </Grid>
 
           <FlowDocumentScrollViewer x:Name="MessageViewer" Grid.Row="1" Margin="0,10,0,0"
@@ -96,20 +96,20 @@
                          GotKeyboardFocus="OnInputFocusChanged" LostKeyboardFocus="OnInputFocusChanged" />
               </Border>
               <TextBlock x:Name="InputPlaceholder" Margin="12,0" VerticalAlignment="Center"
-                         FontFamily="{StaticResource UiFont}" FontSize="14" Opacity="0.5"
+                         FontFamily="{StaticResource UiFont}" FontSize="14"
                          IsHitTestVisible="False" />
             </Grid>
             <TextBlock x:Name="InputValidation" Margin="0,6,0,0" FontFamily="{StaticResource UiFont}"
-                       FontSize="12.5" Foreground="#C62828" Text="A response is required."
+                       FontSize="12.5" Text="A response is required."
                        Visibility="Collapsed" />
           </StackPanel>
 
           <TextBlock x:Name="HintBlock" Grid.Row="3" Margin="0,6,0,0" TextWrapping="Wrap"
                      FontFamily="{StaticResource UiFont}" FontSize="12.5" LineHeight="17"
-                     Opacity="0.82" Visibility="Collapsed" />
+                     Visibility="Collapsed" />
           <TextBlock x:Name="ModalNoteBlock" Grid.Row="4" Margin="0,10,0,0" TextWrapping="Wrap"
                      FontFamily="{StaticResource UiFont}" FontSize="12.5" LineHeight="17"
-                     Opacity="0.82" Visibility="Collapsed" />
+                     Visibility="Collapsed" />
         </Grid>
       </Grid>
 
@@ -120,7 +120,7 @@
       </StackPanel>
       <TextBlock x:Name="ToastNoteBlock" Grid.Row="3" Margin="18,4,18,14" TextWrapping="Wrap"
                  FontFamily="{StaticResource UiFont}" FontSize="12.5" LineHeight="17" FontStyle="Italic"
-                 Opacity="0.82" Visibility="Collapsed" />
+                 Visibility="Collapsed" />
 
       <!-- Footer: divider, support text on the left, buttons on the right (modal) -->
       <Border x:Name="FooterBorder" Grid.Row="4" BorderThickness="0,1,0,0" Padding="18,12,18,14"
@@ -132,7 +132,7 @@
           </Grid.ColumnDefinitions>
           <TextBlock x:Name="FooterBlock" VerticalAlignment="Center" TextWrapping="Wrap"
                      FontFamily="{StaticResource UiFont}" FontSize="12" LineHeight="16"
-                     Opacity="0.82" />
+                     />
           <StackPanel x:Name="FooterButtons" Grid.Column="1" Orientation="Horizontal"
                       Margin="16,0,0,0" VerticalAlignment="Center" />
         </Grid>
