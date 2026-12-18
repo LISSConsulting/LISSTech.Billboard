@@ -118,7 +118,8 @@ public partial class ModernCard : UserControl, IBillboardCard
         HeaderBorder.Background = Solid(modal ? palette.HeaderSurface : palette.Surface);
         ApplyBrandLogo(config.Branding?.Logo);
         var headerColor = modal ? palette.HeaderSurface : palette.Surface;
-        CloseButton.Style = BuildStyle(headerColor, palette.HoverTint, palette.PressedTint, headerColor, palette.Body);
+        CloseButton.Style = BuildStyle(new ButtonColors(headerColor, palette.HoverTint, palette.PressedTint, headerColor,
+            palette.Body, palette.Body, palette.Body, palette.DisabledFill, palette.DisabledBorder, palette.DisabledText, palette.FocusRing));
         CloseButton.Padding = new Thickness(0);
         if (CloseButton.Content is System.Windows.Shapes.Path closePath)
             closePath.Stroke = body;
@@ -342,7 +343,7 @@ public partial class ModernCard : UserControl, IBillboardCard
         InputBox.Background = Brushes.Transparent;   // the rounded frame behind it is the opaque surface
         InputFrame.Background = Solid(palette.InputSurface);
         InputFrame.BorderBrush = Solid(palette.InputBorder);
-        InputFrame.BorderThickness = new Thickness(1);
+        InputRing.BorderBrush = null;
         InputValidation.Foreground = Solid(palette.Error);
 
         var sample = input.DefaultValue ?? input.Placeholder ?? input.Label;
@@ -441,16 +442,31 @@ public partial class ModernCard : UserControl, IBillboardCard
             Language = TextDirectionService.GetLanguage(definition.Label),
             Cursor = System.Windows.Input.Cursors.Hand,
             Padding = definition.Style == ButtonStyle.Link ? new Thickness(4, 7, 4, 7) : new Thickness(16, 7, 16, 7),
-            Style = definition.Style switch
+            Style = BuildStyle(definition.Style switch
             {
-                ButtonStyle.Primary => BuildStyle(palette.PrimaryFill, palette.PrimaryHover, palette.PrimaryPressed, palette.PrimaryBorder, palette.PrimaryText),
-                ButtonStyle.Danger => BuildStyle(palette.DangerFill, palette.DangerHover, palette.DangerPressed, palette.DangerBorder, palette.DangerText),
-                ButtonStyle.Link => BuildStyle(palette.Surface, palette.HoverTint, palette.PressedTint, palette.Surface, palette.Link),
-                _ => BuildStyle(palette.Surface, palette.HoverTint, palette.PressedTint, palette.OutlineBorder, palette.OutlineText)
-            }
+                ButtonStyle.Primary => Filled(palette, palette.PrimaryFill, palette.PrimaryHover, palette.PrimaryPressed, palette.PrimaryBorder, palette.PrimaryText),
+                ButtonStyle.Danger => Filled(palette, palette.DangerFill, palette.DangerHover, palette.DangerPressed, palette.DangerBorder, palette.DangerText),
+                ButtonStyle.Link => LinkColors(palette),
+                _ => Outlined(palette)
+            })
         };
         button.Click += OnButtonClick;
         return button;
+    }
+
+    private static Style FocusRingStyle(Color color)
+    {
+        var ring = new FrameworkElementFactory(typeof(System.Windows.Shapes.Rectangle));
+        ring.SetValue(System.Windows.Shapes.Shape.StrokeProperty, Solid(color));
+        ring.SetValue(System.Windows.Shapes.Shape.StrokeThicknessProperty, 2.0);
+        ring.SetValue(System.Windows.Shapes.Rectangle.RadiusXProperty, 9.0);
+        ring.SetValue(System.Windows.Shapes.Rectangle.RadiusYProperty, 9.0);
+        ring.SetValue(FrameworkElement.MarginProperty, new Thickness(-4));
+        ring.SetValue(UIElement.IsHitTestVisibleProperty, false);
+        ring.SetValue(FrameworkElement.SnapsToDevicePixelsProperty, true);
+        var style = new Style(typeof(Control));
+        style.Setters.Add(new Setter(Control.TemplateProperty, new ControlTemplate(typeof(Control)) { VisualTree = ring }));
+        return style;
     }
 
     private static SolidColorBrush Solid(Color color)
@@ -460,21 +476,59 @@ public partial class ModernCard : UserControl, IBillboardCard
         return brush;
     }
 
-    private static Style BuildStyle(Color bg, Color hover, Color pressed, Color border, Color fg)
+    /// <summary>Colours of every button state. States change colour only: never size, padding or border thickness.</summary>
+    private readonly struct ButtonColors
+    {
+        public ButtonColors(Color bg, Color hoverBg, Color pressedBg, Color border, Color fg, Color hoverFg, Color pressedFg,
+            Color disabledBg, Color disabledBorder, Color disabledFg, Color focusRing)
+        {
+            Bg = bg; HoverBg = hoverBg; PressedBg = pressedBg; Border = border; Fg = fg; HoverFg = hoverFg;
+            PressedFg = pressedFg; DisabledBg = disabledBg; DisabledBorder = disabledBorder; DisabledFg = disabledFg;
+            FocusRing = focusRing;
+        }
+
+        public Color Bg { get; }
+        public Color HoverBg { get; }
+        public Color PressedBg { get; }
+        public Color Border { get; }
+        public Color Fg { get; }
+        public Color HoverFg { get; }
+        public Color PressedFg { get; }
+        public Color DisabledBg { get; }
+        public Color DisabledBorder { get; }
+        public Color DisabledFg { get; }
+        public Color FocusRing { get; }
+    }
+
+    private static ButtonColors Filled(ModernPalette p, Color fill, Color hover, Color pressed, Color border, Color text) =>
+        new ButtonColors(fill, hover, pressed, border, text, text, text, p.DisabledFill, p.DisabledBorder, p.DisabledText, p.FocusRing);
+
+    private static ButtonColors Outlined(ModernPalette p) =>
+        new ButtonColors(p.Surface, p.HoverTint, p.PressedTint, p.OutlineBorder, p.OutlineText, p.OutlineText, p.OutlineText,
+            p.DisabledFill, p.DisabledBorder, p.DisabledText, p.FocusRing);
+
+    // Links keep their background; the text itself gets darker (lighter on the dark theme).
+    private static ButtonColors LinkColors(ModernPalette p) =>
+        new ButtonColors(p.Surface, p.Surface, p.Surface, p.Surface, p.Link, p.LinkHover, p.LinkPressed,
+            p.Surface, p.Surface, p.DisabledText, p.FocusRing);
+
+    private static Style BuildStyle(ButtonColors c)
     {
         var style = new Style(typeof(Button));
-        style.Setters.Add(new Setter(Control.FocusVisualStyleProperty, null));
+        // Keyboard focus: a 2 px ring drawn by the adorner layer outside the button, so no state ever
+        // changes the button's size, padding, border thickness or position.
+        style.Setters.Add(new Setter(Control.FocusVisualStyleProperty, FocusRingStyle(c.FocusRing)));
 
         var root = new FrameworkElementFactory(typeof(Border)) { Name = "Root" };
-        root.SetValue(Border.BackgroundProperty, Solid(bg));
-        root.SetValue(Border.BorderBrushProperty, Solid(border));
+        root.SetValue(Border.BackgroundProperty, Solid(c.Bg));
+        root.SetValue(Border.BorderBrushProperty, Solid(c.Border));
         root.SetValue(Border.BorderThicknessProperty, new Thickness(1));
         root.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
         root.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
         root.SetValue(TextElement.FontFamilyProperty, new FontFamily("Segoe UI Variable Text, Segoe UI, Tahoma"));
         root.SetValue(TextElement.FontWeightProperty, FontWeights.SemiBold);
         root.SetValue(TextElement.FontSizeProperty, 13.5);
-        root.SetValue(TextElement.ForegroundProperty, Solid(fg));
+        root.SetValue(TextElement.ForegroundProperty, Solid(c.Fg));
 
         var content = new FrameworkElementFactory(typeof(ContentPresenter));
         content.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
@@ -484,17 +538,20 @@ public partial class ModernCard : UserControl, IBillboardCard
         var template = new ControlTemplate(typeof(Button)) { VisualTree = root };
 
         var over = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        over.Setters.Add(new Setter(Border.BackgroundProperty, Solid(hover), "Root"));
+        over.Setters.Add(new Setter(Border.BackgroundProperty, Solid(c.HoverBg), "Root"));
+        over.Setters.Add(new Setter(TextElement.ForegroundProperty, Solid(c.HoverFg), "Root"));
         template.Triggers.Add(over);
 
         var down = new Trigger { Property = System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty, Value = true };
-        down.Setters.Add(new Setter(Border.BackgroundProperty, Solid(pressed), "Root"));
+        down.Setters.Add(new Setter(Border.BackgroundProperty, Solid(c.PressedBg), "Root"));
+        down.Setters.Add(new Setter(TextElement.ForegroundProperty, Solid(c.PressedFg), "Root"));
         template.Triggers.Add(down);
 
-        var focus = new Trigger { Property = UIElement.IsKeyboardFocusedProperty, Value = true };
-        focus.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(2), "Root"));
-        focus.Setters.Add(new Setter(Border.PaddingProperty, new Thickness(0), "Root"));
-        template.Triggers.Add(focus);
+        var off = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
+        off.Setters.Add(new Setter(Border.BackgroundProperty, Solid(c.DisabledBg), "Root"));
+        off.Setters.Add(new Setter(Border.BorderBrushProperty, Solid(c.DisabledBorder), "Root"));
+        off.Setters.Add(new Setter(TextElement.ForegroundProperty, Solid(c.DisabledFg), "Root"));
+        template.Triggers.Add(off);
 
         style.Setters.Add(new Setter(Control.TemplateProperty, template));
         return style;
@@ -518,8 +575,15 @@ public partial class ModernCard : UserControl, IBillboardCard
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => CloseClicked?.Invoke(this, EventArgs.Empty);
 
-    private void OnInputFocusChanged(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e) =>
-        InputFrame.BorderThickness = new Thickness(InputBox.IsKeyboardFocused ? 2 : 1);
+    private void OnInputFocusChanged(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
+    {
+        // Colour and an outside ring only: the frame keeps its 1 px border so the text never moves.
+        if (_palette == null)
+            return;
+        var focused = InputBox.IsKeyboardFocused;
+        InputFrame.BorderBrush = Solid(focused ? _palette.FocusRing : _palette.InputBorder);
+        InputRing.BorderBrush = focused ? Solid(_palette.FocusRing) : null;
+    }
 
     private void OnInputTextChanged(object sender, TextChangedEventArgs e)
     {

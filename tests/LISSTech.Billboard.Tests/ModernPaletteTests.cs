@@ -1,6 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
+using LISSTech.Billboard.Controls;
 using LISSTech.Billboard.Helpers;
 using LISSTech.Billboard.Models;
 using Xunit;
@@ -28,39 +33,45 @@ public class ModernPaletteTests
     {
         var p = ModernPalette.For(dark, type);
 
-        // Text on the card and header surfaces
+        // Reading text: near-black / near-white
         AtLeast(12, "title", p.Title, p.Surface);
         AtLeast(12, "body", p.Body, p.Surface);
         AtLeast(12, "brand label", p.Brand, p.HeaderSurface);
-        AtLeast(7, "muted on surface", p.Muted, p.Surface);
-        AtLeast(7, "muted on header", p.Muted, p.HeaderSurface);
-        AtLeast(4.5, "error", p.Error, p.Surface);
-        AtLeast(4.5, "error on input", p.Error, p.InputSurface);
-
-        // Buttons
-        AtLeast(4.5, "primary text", p.PrimaryText, p.PrimaryFill);
-        AtLeast(4.5, "primary text (hover)", p.PrimaryText, p.PrimaryHover);
-        AtLeast(4.5, "primary text (pressed)", p.PrimaryText, p.PrimaryPressed);
-        AtLeast(4.5, "danger text", p.DangerText, p.DangerFill);
-        AtLeast(4.5, "danger text (hover)", p.DangerText, p.DangerHover);
-        AtLeast(3, "outline border", p.OutlineBorder, p.Surface);
+        AtLeast(12, "hint / note / footer / aside", p.Muted, p.Surface);
+        AtLeast(12, "hint / note / footer / aside on header strip", p.Muted, p.HeaderSurface);
+        AtLeast(12, "input text", p.Title, p.InputSurface);
+        AtLeast(12, "ring text", p.RingText, p.Surface);
         AtLeast(12, "outline text", p.OutlineText, p.Surface);
-        AtLeast(12, "outline text (hover)", p.OutlineText, p.HoverTint);
-        AtLeast(12, "outline text (pressed)", p.OutlineText, p.PressedTint);
-        AtLeast(4.5, "link", p.Link, p.Surface);
-        AtLeast(4.5, "link (hover)", p.Link, p.HoverTint);
-        AtLeast(4.5, "link (pressed)", p.Link, p.PressedTint);
 
-        // Illustration and ring
-        AtLeast(4.5, "glyph on disc", p.Glyph, p.Disc);
+        // Every other text token, in every state, is AAA (>= 7:1)
+        AtLeast(7, "placeholder", p.Placeholder, p.InputSurface);
+        AtLeast(7, "error", p.Error, p.Surface);
+        AtLeast(7, "error on input", p.Error, p.InputSurface);
+        AtLeast(7, "primary text (rest)", p.PrimaryText, p.PrimaryFill);
+        AtLeast(7, "primary text (hover)", p.PrimaryText, p.PrimaryHover);
+        AtLeast(7, "primary text (pressed)", p.PrimaryText, p.PrimaryPressed);
+        AtLeast(7, "danger text (rest)", p.DangerText, p.DangerFill);
+        AtLeast(7, "danger text (hover)", p.DangerText, p.DangerHover);
+        AtLeast(7, "danger text (pressed)", p.DangerText, p.DangerPressed);
+        AtLeast(7, "outline text (hover)", p.OutlineText, p.HoverTint);
+        AtLeast(7, "outline text (pressed)", p.OutlineText, p.PressedTint);
+        AtLeast(7, "outline text (disabled)", p.DisabledText, p.DisabledFill);
+        AtLeast(7, "link (rest)", p.Link, p.Surface);
+        AtLeast(7, "link (hover)", p.LinkHover, p.Surface);
+        AtLeast(7, "link (pressed)", p.LinkPressed, p.Surface);
+        AtLeast(7, "close button glyph (hover)", p.Body, p.HoverTint);
+        AtLeast(7, "close button glyph (pressed)", p.Body, p.PressedTint);
+        AtLeast(7, "close button glyph on header", p.Body, p.HeaderSurface);
+
+        // Non-text: borders, ring, focus, illustration glyph
+        AtLeast(3, "outline border", p.OutlineBorder, p.Surface);
+        AtLeast(3, "input border", p.InputBorder, p.Surface);
         AtLeast(3, "ring track", p.RingTrack, p.Surface);
         AtLeast(3, "ring arc", p.RingArc, p.Surface);
-        AtLeast(12, "ring text", p.RingText, p.Surface);
-
-        // Input
-        AtLeast(12, "input text", p.Title, p.InputSurface);
-        AtLeast(3, "input border", p.InputBorder, p.Surface);
-        AtLeast(4.5, "placeholder", p.Placeholder, p.InputSurface);
+        AtLeast(3, "focus ring on surface", p.FocusRing, p.Surface);
+        AtLeast(3, "focus ring on header", p.FocusRing, p.HeaderSurface);
+        AtLeast(3, "primary border vs surface", p.PrimaryBorder, p.Surface);
+        AtLeast(4.5, "glyph on disc", p.Glyph, p.Disc);
     }
 
     [Theory]
@@ -71,7 +82,7 @@ public class ModernPaletteTests
         foreach (var color in new[]
         {
             p.Surface, p.HeaderSurface, p.CardBorder, p.Divider, p.PrimaryFill, p.PrimaryHover, p.PrimaryPressed,
-            p.DangerFill, p.HoverTint, p.PressedTint, p.Disc, p.RingTrack, p.InputSurface
+            p.DangerFill, p.DangerHover, p.DangerPressed, p.HoverTint, p.PressedTint, p.DisabledFill, p.Disc, p.RingTrack, p.InputSurface, p.FocusRing, p.Link, p.LinkHover, p.LinkPressed
         })
         {
             Assert.Equal(255, color.A);
@@ -83,7 +94,7 @@ public class ModernPaletteTests
     {
         var p = ModernPalette.For(dark: false, NotificationType.Question);
         Assert.Equal(Color.FromRgb(0xFF, 0xFF, 0xFF), p.Surface);
-        Assert.True(p.Body.R <= 0x1A && p.Title.R <= 0x11 && p.Muted.R <= 0x4A);
+        Assert.True(p.Body.R <= 0x1A && p.Title.R <= 0x11 && p.Muted.R <= 0x33);
     }
 
     [Fact]
@@ -93,5 +104,65 @@ public class ModernPaletteTests
         Assert.Equal(1.0, ModernPalette.Contrast(Colors.White, Colors.White), 2);
         // #767676 on white is the classic 4.54:1 boundary.
         Assert.Equal(4.54, ModernPalette.Contrast(Color.FromRgb(0x76, 0x76, 0x76), Colors.White), 2);
+    }
+
+    [Fact]
+    public void Hover_IsAbout8PercentDarker_AndPressedAbout15PercentDarker()
+    {
+        var p = ModernPalette.For(dark: false, NotificationType.Question);
+        Assert.Equal(ModernPalette.Darken(p.PrimaryFill, 0.08), p.PrimaryHover);
+        Assert.Equal(ModernPalette.Darken(p.PrimaryFill, 0.15), p.PrimaryPressed);
+        Assert.Equal(ModernPalette.Darken(p.Surface, 0.08), p.HoverTint);
+        Assert.Equal(ModernPalette.Darken(p.Surface, 0.15), p.PressedTint);
+    }
+
+    // A pressed or hovered button must keep its size and position: states may only change colours.
+    [StaFact]
+    public void ButtonStates_ChangeColourOnly()
+    {
+        typeof(BillboardService).GetMethod("EnsureApplication", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+            .Invoke(null, null);
+
+        var config = new BillboardConfig
+        {
+            Type = NotificationType.Question,
+            Title = "T",
+            Message = "M",
+            Design = BillboardDesign.Modern,
+            Buttons =
+            {
+                new ButtonDefinition { Label = "Go", Value = "go", Style = ButtonStyle.Primary },
+                new ButtonDefinition { Label = "Later", Value = "later", Style = ButtonStyle.Ghost },
+                new ButtonDefinition { Label = "Link", Value = "link", Style = ButtonStyle.Link },
+                new ButtonDefinition { Label = "Delete", Value = "del", Style = ButtonStyle.Danger }
+            }
+        };
+        var card = new ModernCard { IsModal = false };
+        card.Config = config;
+
+        var buttons = new List<Button>();
+        buttons.AddRange(((Panel)card.FindName("ToastButtons")).Children.OfType<Button>());
+        buttons.AddRange(((Panel)card.FindName("ToastLinks")).Children.OfType<Button>());
+        buttons.Add((Button)card.FindName("CloseButton"));
+        Assert.True(buttons.Count >= 5);
+
+        var allowedTriggerProperties = new HashSet<DependencyProperty>
+        {
+            Border.BackgroundProperty, Border.BorderBrushProperty, System.Windows.Documents.TextElement.ForegroundProperty
+        };
+        foreach (var button in buttons)
+        {
+            var template = (ControlTemplate)button.Style.Setters.OfType<Setter>()
+                .First(x => x.Property == Control.TemplateProperty).Value;
+            Assert.NotEmpty(template.Triggers);
+            foreach (var trigger in template.Triggers.OfType<Trigger>())
+                foreach (var setter in trigger.Setters.OfType<Setter>())
+                    Assert.Contains(setter.Property, allowedTriggerProperties);
+
+            // The style itself never carries a transform, margin, padding, size or border-thickness change.
+            foreach (var setter in button.Style.Setters.OfType<Setter>())
+                Assert.True(setter.Property == Control.TemplateProperty || setter.Property == Control.FocusVisualStyleProperty,
+                    $"unexpected style setter {setter.Property.Name}");
+        }
     }
 }
