@@ -55,8 +55,9 @@ function New-BillboardInput {
     [CmdletBinding()]
     [OutputType([LISSTech.Billboard.Models.InputDefinition])]
     param(
+        # Defaults to 'Response', or 'Restart time' for -Kind RestartTime.
         [ValidateNotNullOrEmpty()]
-        [string]$Label = 'Response',
+        [string]$Label,
 
         [string]$Placeholder,
 
@@ -90,6 +91,10 @@ function New-BillboardInput {
 
     if ($PSBoundParameters.ContainsKey('DefaultValue') -and $DefaultValue.Length -gt $MaxLength) {
         throw 'DefaultValue cannot exceed MaxLength.'
+    }
+
+    if (-not $PSBoundParameters.ContainsKey('Label')) {
+        $Label = if ($Kind -eq 'RestartTime') { 'Restart time' } else { 'Response' }
     }
 
     $definition = [LISSTech.Billboard.Models.InputDefinition]::new()

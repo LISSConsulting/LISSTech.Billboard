@@ -641,4 +641,13 @@ public class CliParserTests
         Assert.Throws<ArgumentException>(() => CliParser.Parse(RestartArgs("--design", "Modern", "--input-default-hour", "24")));
         Assert.Throws<ArgumentException>(() => CliParser.Parse(RestartArgs("--design", "Modern", "--input-multiline")));
     }
+
+    [Fact]
+    public void ParseFlags_RestartTimeInput_LabelDefaultsToRestartTimeButCanBeSet()
+    {
+        var plain = new[] { "--type", "Question", "--title", "T", "--message", "M", "--modal", "--design", "Modern", "--input-kind", "restarttime" };
+        Assert.Equal("Restart time", CliParser.Parse(plain).Input!.Label);
+        Assert.Equal("When?", CliParser.Parse(plain.Concat(new[] { "--input-label", "When?" }).ToArray()).Input!.Label);
+        Assert.Equal("Response", CliParser.Parse(new[] { "--type", "Question", "--title", "T", "--message", "M", "--modal", "--input-required" }).Input!.Label);
+    }
 }

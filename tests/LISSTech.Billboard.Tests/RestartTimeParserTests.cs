@@ -64,8 +64,19 @@ public class RestartTimeParserTests
     public void Parse_UnreadableInputNamesTheTextAndSuggestsFormats()
     {
         var error = RestartTimeParser.Parse("garbage", Now).Error;
-        Assert.Contains("'garbage' is not a time we could read", error);
-        Assert.Contains("tomorrow 7:30 AM", error);
+        Assert.Equal("We couldn't read \"garbage\". Try 8:00 PM, tomorrow 7:30 AM or Sunday 9 AM.", error);
+    }
+
+    [Fact]
+    public void Parse_UnreadableInputIsTrimmedAndShortenedInTheMessage()
+    {
+        // surrounding spaces never reach the message
+        Assert.Contains("\"second tue\"", RestartTimeParser.Parse("  second tue  ", Now).Error);
+
+        // a long entry is cut to about 30 characters with an ellipsis
+        var error = RestartTimeParser.Parse(new string('x', 80), Now).Error;
+        Assert.Contains("\"" + new string('x', 30) + "\u2026\"", error);
+        Assert.True(error.Length < 100);
     }
 
     [Theory]

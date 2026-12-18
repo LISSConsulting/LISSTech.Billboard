@@ -273,7 +273,8 @@ public class ModernPaletteTests
         Assert.False(PrimaryButton(card).IsEnabled);
         Assert.Null(card.RestartAt);
         var hint = (TextBlock)card.FindName("HintBlock");
-        Assert.Contains("not a time we could read", hint.Text);
+        Assert.Contains("We couldn't read \"garbage\"", hint.Text);
+        Assert.Equal(FontWeights.Normal, hint.FontWeight);   // regular weight, never a bold full-width line
         Assert.Equal("", ((TextBlock)card.FindName("InputFeedbackText")).Text);
     }
 
@@ -326,5 +327,46 @@ public class ModernPaletteTests
         var other = ((IEnumerable<Button>)typeof(ModernCard).GetMethod("AllButtons", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
             .Invoke(card, null)!).First(b => (int)b.Tag == 1);
         Assert.True(other.IsEnabled);   // "Restart now" never needs a time
+    }
+
+    private static Brush FrameBrush(ModernCard card) => ((Border)card.FindName("InputFrame")).BorderBrush;
+
+    [StaFact]
+    public void RestartInput_TheErrorBorderClearsWhenTheTimeBecomesValid()
+    {
+        var card = RestartCard("in 2 hours", out _);
+        var valid = ((SolidColorBrush)FrameBrush(card)).Color;
+
+        Type(card, "garbage");
+        var error = ((SolidColorBrush)FrameBrush(card)).Color;
+        Assert.NotEqual(valid, error);
+
+        Type(card, "in 3 hours");
+        Assert.Equal(valid, ((SolidColorBrush)FrameBrush(card)).Color);   // no red border next to the check line
+        Assert.Equal(Visibility.Visible, ((FrameworkElement)card.FindName("InputFeedback")).Visibility);
+    }
+
+    [StaFact]
+    public void RestartInput_LabelCanBeSetExplicitly()
+    {
+        var card = RestartCard("in 2 hours", out _);
+        Assert.Equal("Restart time", ((TextBlock)card.FindName("InputLabel")).Text);
+    }
+
+    [StaFact]
+    public void RestartInput_TheDisabledPrimaryButtonKeepsAAAContrast()
+    {
+        var card = RestartCard("in 2 hours", out _);
+        Type(card, "garbage");
+        var button = PrimaryButton(card);
+        Assert.False(button.IsEnabled);
+
+        // the colours the button's disabled state really applies (not just the palette tokens)
+        var template = (ControlTemplate)button.Style.Setters.OfType<Setter>().First(x => x.Property == Control.TemplateProperty).Value;
+        var off = template.Triggers.OfType<Trigger>().First(t => t.Property == UIElement.IsEnabledProperty && Equals(t.Value, false));
+        var background = ((SolidColorBrush)off.Setters.OfType<Setter>().First(x => x.Property == Border.BackgroundProperty).Value).Color;
+        var text = ((SolidColorBrush)off.Setters.OfType<Setter>().First(x => x.Property == TextElement.ForegroundProperty).Value).Color;
+
+        AtLeast(7, "disabled primary text", text, background);
     }
 }

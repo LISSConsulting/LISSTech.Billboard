@@ -434,14 +434,9 @@ public partial class ModernCard : UserControl, IBillboardCard
             else
             {
                 SetMuted(HintBlock, result.Error, Solid(_palette.Error));
-                HintBlock.FontWeight = FontWeights.SemiBold;
-                InputFrame.BorderBrush = Solid(_palette.Error);
             }
         }
-        if (result.Ok || empty)
-            HintBlock.FontWeight = FontWeights.Normal;
-        if (!InputBox.IsKeyboardFocused)
-            InputFrame.BorderBrush = Solid(!result.Ok && !empty ? _palette.Error : _palette.InputBorder);
+        UpdateInputBorder();
 
         foreach (var button in AllButtons())
             if (button.Tag is int index && _config.Buttons[index].Style == ButtonStyle.Primary)
@@ -707,12 +702,18 @@ public partial class ModernCard : UserControl, IBillboardCard
 
     private void OnInputFocusChanged(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
     {
-        // Colour and an outside ring only: the frame keeps its 1 px border so the text never moves.
+        UpdateInputBorder();
+    }
+
+    // Colour and an outside ring only: the frame keeps its 1 px border so the text never moves. The error
+    // colour shows only while the restart time is unreadable; it clears the moment validation passes.
+    private void UpdateInputBorder()
+    {
         if (_palette == null)
             return;
         var focused = InputBox.IsKeyboardFocused;
         var invalid = IsRestartInput && !_validWhen.HasValue && !string.IsNullOrWhiteSpace(InputBox.Text);
-        InputFrame.BorderBrush = Solid(focused ? _palette.FocusRing : invalid ? _palette.Error : _palette.InputBorder);
+        InputFrame.BorderBrush = Solid(invalid ? _palette.Error : focused ? _palette.FocusRing : _palette.InputBorder);
         InputRing.BorderBrush = focused ? Solid(_palette.FocusRing) : null;
     }
 

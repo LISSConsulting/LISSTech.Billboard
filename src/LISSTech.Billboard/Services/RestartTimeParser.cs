@@ -113,7 +113,7 @@ public static class RestartTimeParser
             {
                 if (!DateTime.TryParse(t, EnUs, DateTimeStyles.AllowWhiteSpaces, out var parsed))
                     return RestartTimeResult.Fail(
-                        $"'{text}' is not a time we could read. Try something like 8:00 PM, tomorrow 7:30 AM or Sunday 9 AM.");
+                        $"We couldn't read \"{Shorten(text)}\". Try 8:00 PM, tomorrow 7:30 AM or Sunday 9 AM.");
                 when = offset.HasValue ? now.Date.AddDays(offset.Value) + parsed.TimeOfDay : parsed;
             }
         }
@@ -126,6 +126,13 @@ public static class RestartTimeParser
         if (when >= now.Date.AddDays(maxDays + 1))
             return RestartTimeResult.Fail($"Please choose a time within the next {maxDays} days.");
         return RestartTimeResult.Success(when);
+    }
+
+    // What the user typed, trimmed and cut to about 30 characters, so a message never runs the full width.
+    private static string Shorten(string? text)
+    {
+        var shown = (text ?? "").Trim();
+        return shown.Length <= 30 ? shown : shown.Substring(0, 30).TrimEnd() + "\u2026";
     }
 
     /// <summary>"8:00 PM" with a no-break space so a line never wraps between the time and AM/PM.</summary>

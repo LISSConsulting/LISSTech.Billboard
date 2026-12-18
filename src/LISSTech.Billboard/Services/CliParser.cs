@@ -212,6 +212,7 @@ public static class CliParser
         string? mspLogo = null;
         var inputSpecified = false;
         var inputLabel = "Response";
+        var inputLabelGiven = false;
         string? inputPlaceholder = null;
         string? inputDefault = null;
         var inputRequired = false;
@@ -337,7 +338,10 @@ public static class CliParser
                 inputSpecified = true;
                 if (inputProp.TryGetProperty("Label", out var inputLabelProp) ||
                     inputProp.TryGetProperty("label", out inputLabelProp))
+                {
                     inputLabel = inputLabelProp.GetString() ?? "";
+                    inputLabelGiven = true;
+                }
                 if (inputProp.TryGetProperty("Placeholder", out var placeholderProp) ||
                     inputProp.TryGetProperty("placeholder", out placeholderProp))
                     inputPlaceholder = placeholderProp.GetString();
@@ -472,6 +476,7 @@ public static class CliParser
         {
             inputSpecified = true;
             inputLabel = inputLabelStr;
+            inputLabelGiven = true;
         }
         if (flags.TryGetValue("input-placeholder", out var inputPlaceholderStr) &&
             inputPlaceholderStr != null)
@@ -579,6 +584,8 @@ public static class CliParser
         {
             if (!modal)
                 throw new ArgumentException("Input options require --modal.");
+            if (!inputLabelGiven && inputKind == InputKind.RestartTime)
+                inputLabel = "Restart time";
             if (string.IsNullOrWhiteSpace(inputLabel))
                 throw new ArgumentException("Input label cannot be empty.");
             if (inputMaxLength < 1 || inputMaxLength > 10000)
