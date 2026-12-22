@@ -194,7 +194,7 @@ jobs:
             Set-Content -LiteralPath "$archive.sha256" -Encoding ascii
 
       - name: Upload signed Windows package
-        uses: https://code.forgejo.org/actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: https://code.forgejo.org/actions/upload-artifact@c6a3b2bd78b3985e4b2f15397fec357f0fd808de
         with:
           name: ${{ inputs.branch_test == 'true' && 'branch-test-' || '' }}billboard-windows-${{ inputs.version }}-${{ inputs.expected_commit }}
           path: |
@@ -203,7 +203,6 @@ jobs:
             Release/Artifacts/LISSTech.Billboard.${{ inputs.version }}.nupkg
             Release/Artifacts/LISSTech.Billboard.${{ inputs.version }}.nupkg.sha256
           if-no-files-found: error
-          compression-level: 0
           retention-days: 30
 
       - name: Clean persistent Windows workspace
@@ -306,14 +305,13 @@ jobs:
           shasum -a 256 "Release/Artifacts/$(basename "$package")" > "Release/Artifacts/$(basename "$package").sha256"
 
       - name: Upload signed macOS package
-        uses: https://code.forgejo.org/actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: https://code.forgejo.org/actions/upload-artifact@c6a3b2bd78b3985e4b2f15397fec357f0fd808de
         with:
           name: billboard-macos-${{ inputs.version }}-${{ inputs.expected_commit }}
           path: |
             Release/Artifacts/LISSTech-Billboard-${{ inputs.version }}.pkg
             Release/Artifacts/LISSTech-Billboard-${{ inputs.version }}.pkg.sha256
           if-no-files-found: error
-          compression-level: 0
           retention-days: 30
 
       - name: Clean persistent macOS workspace
