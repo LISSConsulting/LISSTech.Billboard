@@ -178,6 +178,7 @@ jobs:
           # this artifact. Publish it with Publish-PSResource -NupkgPath (or nuget push); never rebuild it.
           $packageDir = Join-Path $PWD 'Release/Package'
           if (Test-Path $packageDir) { Remove-Item $packageDir -Recurse -Force }
+          New-Item -ItemType Directory -Path $packageDir -Force | Out-Null
           Compress-PSResource -Path $root -DestinationPath $packageDir -SkipModuleManifestValidate
           $nupkg = Get-Item (Join-Path $packageDir "LISSTech.Billboard.$env:RELEASE_VERSION.nupkg")
           Copy-Item -LiteralPath $nupkg.FullName -Destination Release/Artifacts -Force
