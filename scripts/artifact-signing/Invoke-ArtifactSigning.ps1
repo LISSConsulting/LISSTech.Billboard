@@ -3,14 +3,12 @@
 .SYNOPSIS
     Authenticode-signs the assembled Windows release with Azure Artifact Signing (SignTool + dlib).
 .DESCRIPTION
-    Signs, in place, the files LISSTech ships from Release/LISSTech.Billboard:
-        Assembly/LISSTech.Billboard.dll   PE
-        Bin/Billboard.exe                 PE
-        LISSTech.Billboard.psd1           PowerShell module manifest (PowerShell SIP)
-        LISSTech.Billboard.psm1           PowerShell module (PowerShell SIP)
+    Signs, in place, every unsigned file shipped under Release/LISSTech.Billboard: all PE files (.dll, .exe)
+    and all PowerShell files (.ps1, .psm1, .psd1, .ps1xml, signed through the PowerShell SIP). At minimum:
+        Assembly/LISSTech.Billboard.dll, Bin/Billboard.exe, LISSTech.Billboard.psd1, LISSTech.Billboard.psm1
 
-    Bin/ServiceUI.exe is a vendor binary (Microsoft Deployment Toolkit). It keeps Microsoft's own
-    signature and is intentionally never re-signed.
+    Files that already carry a valid signature (Bin/ServiceUI.exe from the Microsoft Deployment Toolkit and
+    the Microsoft-signed NuGet dependencies) keep their publisher's signature and are never re-signed.
 
     Authentication is DefaultAzureCredential restricted to EnvironmentCredential (see metadata.json), so
     AZURE_TENANT_ID, AZURE_CLIENT_ID and AZURE_CLIENT_SECRET must be set for a service principal holding
@@ -42,15 +40,29 @@ foreach ($name in 'AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET') {
 if (-not (Test-Path -LiteralPath $MetadataFile -PathType Leaf)) { throw "Artifact Signing metadata file not found: $MetadataFile" }
 
 $root = (Resolve-Path -LiteralPath $ReleaseDir).Path
-$files = @(
-    'Assembly/LISSTech.Billboard.dll',
-    'Bin/Billboard.exe',
-    'LISSTech.Billboard.psd1',
-    'LISSTech.Billboard.psm1'
-) | ForEach-Object {
-    $path = Join-Path $root $_
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing artifact to sign: $path" }
-    $path
+
+# Every shipped PE (dll/exe) and PowerShell file (ps1/psm1/psd1/ps1xml). Files that already carry a valid
+# signature are third-party binaries (the Microsoft-signed System.Text.Json dependency set and the vendor
+# ServiceUI.exe from the Microsoft Deployment Toolkit); re-signing would replace the publisher's signature,
+# so they are left alone. Freshly built output is never signed, so everything LISSTech builds is included.
+$peExtensions = '.dll', '.exe'
+$scriptExtensions = '.ps1', '.psm1', '.psd1', '.ps1xml'
+$files = @()
+$skipped = @()
+foreach ($item in Get-ChildItem -LiteralPath $root -Recurse -File | Sort-Object FullName) {
+    $extension = $item.Extension.ToLowerInvariant()
+    if ($extension -in $peExtensions) {
+        $stream = [IO.File]::OpenRead($item.FullName)
+        try { $isPe = $stream.Length -ge 2 -and $stream.ReadByte() -eq 0x4D -and $stream.ReadByte() -eq 0x5A } finally { $stream.Dispose() }
+        if (-not $isPe) { continue }
+    } elseif ($extension -notin $scriptExtensions) {
+        continue
+    }
+    if ((Get-AuthenticodeSignature -LiteralPath $item.FullName).Status -eq 'Valid') { $skipped += $item.FullName; continue }
+    $files += $item.FullName
+}
+foreach ($required in 'Assembly/LISSTech.Billboard.dll', 'Bin/Billboard.exe', 'LISSTech.Billboard.psd1', 'LISSTech.Billboard.psm1') {
+    if ((Join-Path $root $required) -notin $files) { throw "Required artifact is missing or already signed by someone else: $required" }
 }
 
 $tools = & (Join-Path $PSScriptRoot 'Install-ArtifactSigningTools.ps1')
@@ -60,6 +72,7 @@ Write-Host "`nSigning binaries and module with Artifact Signing" -ForegroundColo
 Write-Host "   Account:  $($metadata.CodeSigningAccountName)" -ForegroundColor DarkGray
 Write-Host "   Profile:  $($metadata.CertificateProfileName)" -ForegroundColor DarkGray
 Write-Host "   Endpoint: $($metadata.Endpoint)" -ForegroundColor DarkGray
+foreach ($path in $skipped) { Write-Host "   keep $($path.Substring($root.Length + 1)) (already signed by its publisher)" -ForegroundColor DarkGray }
 
 foreach ($file in $files) {
     $name = [IO.Path]::GetFileName($file)
