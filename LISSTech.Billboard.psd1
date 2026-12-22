@@ -1,6 +1,6 @@
 @{
     RootModule        = 'LISSTech.Billboard.psm1'
-    ModuleVersion     = '26.352.0'
+    ModuleVersion     = '26.352.1'
     GUID              = 'f3a7c2e1-8b4d-4f6a-9c5e-1d2b3a4f5e6c'
     Author            = 'LISS Consulting, Corp.'
     CompanyName       = 'LISS Consulting, Corp.'

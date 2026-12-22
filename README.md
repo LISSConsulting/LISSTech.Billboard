@@ -430,7 +430,9 @@ Configure via `.env` file (see `.env.example`):
 
 | Variable | Required | Description |
 |----------|:--------:|-------------|
-| `CODE_SIGNING_CERTIFICATE_THUMBPRINT` | ⬜ | SHA-1 thumbprint from Windows certificate store. Omit to skip signing. |
+| `BILLBOARD_SIGNING_PROVIDER` | ⬜ | `certificate` (default; EV certificate in the Windows store) or `artifact-signing` (Azure Artifact Signing). |
+| `CODE_SIGNING_CERTIFICATE_THUMBPRINT` | ⬜ | SHA-1 thumbprint from Windows certificate store (`certificate` provider). Omit to skip signing. |
+| `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` | ⬜ | Service principal with the *Artifact Signing Certificate Profile Signer* role on the `liss-public-trust` profile (`artifact-signing` provider). |
 | `PSGALLERY_API_KEY` | ⬜ | NuGet API key for [PSGallery](https://www.powershellgallery.com/account/apikeys). Required for `just publish`. |
 | `MACOS_APP_IDENTITY` | ⬜ | Developer ID Application identity used for the native app and helper. |
 | `MACOS_INSTALLER_IDENTITY` | ⬜ | Developer ID Installer identity used for the `.pkg`. |
@@ -447,6 +449,17 @@ The manual `release-sign` workflow builds the same immutable commit on two repos
 | macOS | `macos`, `billboard-macos-CST-ISLAB-MAC2` | Developer ID Application and Installer identities in `/Users/ltac-ci/Library/Keychains/lisstech-release.keychain-db`, plus the `ltac-notary` notarytool profile. No certificate, private key, P12, Apple password, or notary credential is exported to Forgejo. |
 
 Dispatch `.forgejo/workflows/release-sign.yml` from protected `trunk` or a protected `v*` tag. Supply the full commit object ID as `expected_commit` and the exact `ModuleVersion` as `version`. Both jobs reject a mismatched ref, commit, version, host, or signing identity; verify the signatures and timestamp/notarization before uploading 30-day artifacts and SHA-256 checksums.
+
+#### Windows signing providers
+
+`release-sign` takes a `signing_provider` input (default `certificate`):
+
+| Provider | What signs | Requirements |
+|----------|------------|--------------|
+| `certificate` | `signtool`/`Set-AuthenticodeSignature` with the EV certificate in the runner's store (the fallback path). | `CODE_SIGNING_CERTIFICATE_THUMBPRINT` on the runner. |
+| `artifact-signing` | `signtool` + `Azure.CodeSigning.Dlib.dll` against Azure Artifact Signing account `liss-codesigning`, profile `liss-public-trust` (East US), RFC 3161 timestamp `http://timestamp.acs.microsoft.com`. | Forgejo secrets `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`; the .NET runtime named by the dlib (currently .NET 10, x64) installed on the runner. |
+
+`artifact-signing` signs `LISSTech.Billboard.dll`, `Billboard.exe`, `LISSTech.Billboard.psd1` and `LISSTech.Billboard.psm1` (signtool signs PowerShell files through the PowerShell SIP). `Bin/ServiceUI.exe` is a vendor binary and keeps Microsoft's signature. `scripts/artifact-signing/Install-ArtifactSigningTools.ps1` pins and hash-verifies the SignTool and dlib NuGet packages; `scripts/artifact-signing/metadata.json` names the account and profile. Artifact Signing certificates live for three days, so the timestamp is what keeps signatures valid; the workflow rejects any file that is not `Valid` and timestamped, or whose signer is not `CN=LISS Technologies LLC` (the validated legal entity; one variable, `ARTIFACT_SIGNING_EXPECTED_CN`, in the workflow) issued by `Microsoft ID Verified CS`. Note the signer name differs from the EV certificate's `CN=LISS Consulting Corp.`.
 
 Runner state is isolated under `C:\ForgejoRunners\billboard-windows` and `/Users/ltac-ci/ForgejoRunners/billboard-macos`. Restart the services with `Restart-Service LISSTechBillboardForgejoRunner` on Windows and `sudo launchctl kickstart -k system/com.lisstech.forgejo-runner.billboard` on macOS. Rotating a runner token requires deleting its `.runner` file, issuing a replacement repository-scoped registration in Forgejo, and restarting only that platform's service. Unlock the dedicated macOS keychain locally after a host reboot; do not automate that password through Forgejo.
 

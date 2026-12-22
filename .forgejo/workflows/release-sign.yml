@@ -9,9 +9,26 @@ on:
       version:
         description: Exact package version (for example 26.249.0)
         required: true
+      signing_provider:
+        description: "Windows signing provider: certificate (EV certificate in the runner store) or artifact-signing (Azure Artifact Signing)"
+        required: false
+        default: certificate
+      branch_test:
+        description: "'true' = signing test from a non-trunk branch (artifact-signing only; macOS skipped; artifact named branch-test-*). Never use for a release."
+        required: false
+        default: 'false'
+      macos:
+        description: "'false' = build and sign the Windows package only"
+        required: false
+        default: 'true'
 
 permissions:
   contents: read
+
+env:
+  # Signer CN expected from Azure Artifact Signing (the validated legal entity). The EV certificate
+  # (provider "certificate") is a different identity: CN=LISS Consulting Corp.
+  ARTIFACT_SIGNING_EXPECTED_CN: LISS Technologies LLC
 
 concurrency:
   group: billboard-release-${{ inputs.expected_commit }}-${{ inputs.version }}
@@ -28,16 +45,27 @@ jobs:
         env:
           EXPECTED_COMMIT: ${{ inputs.expected_commit }}
           RELEASE_VERSION: ${{ inputs.version }}
+          SIGNING_PROVIDER: ${{ inputs.signing_provider || 'certificate' }}
+          BRANCH_TEST: ${{ inputs.branch_test }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:GITHUB_EVENT_NAME -ne 'workflow_dispatch') { throw 'Signing only accepts a manual workflow dispatch.' }
+          if ($env:SIGNING_PROVIDER -notin 'certificate', 'artifact-signing') { throw "Unknown signing_provider '$($env:SIGNING_PROVIDER)'." }
           if ($env:COMPUTERNAME -ne 'CST-ISLAB-PC3') { throw "Unexpected Windows signing host '$env:COMPUTERNAME'." }
-          if ($env:GITHUB_REF -ne 'refs/heads/trunk' -and $env:GITHUB_REF -notmatch '^refs/tags/v[0-9][A-Za-z0-9._-]*$') {
+          $branchTest = $env:BRANCH_TEST -eq 'true'
+          if ($branchTest -and $env:SIGNING_PROVIDER -ne 'artifact-signing') { throw 'branch_test is only allowed with signing_provider artifact-signing.' }
+          if (-not $branchTest -and $env:GITHUB_REF -ne 'refs/heads/trunk' -and $env:GITHUB_REF -notmatch '^refs/tags/v[0-9][A-Za-z0-9._-]*$') {
             throw "Signing source is not protected trunk or a v* tag: '$env:GITHUB_REF'."
           }
           if ($env:EXPECTED_COMMIT -notmatch '^[0-9a-fA-F]{40}$|^[0-9a-fA-F]{64}$') { throw 'expected_commit must be a full object ID.' }
           if ($env:RELEASE_VERSION -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$') { throw 'version is malformed.' }
-          if (-not $env:CODE_SIGNING_CERTIFICATE_THUMBPRINT) { throw 'The Windows runner did not provide CODE_SIGNING_CERTIFICATE_THUMBPRINT.' }
+          if ($env:SIGNING_PROVIDER -eq 'certificate' -and -not $env:CODE_SIGNING_CERTIFICATE_THUMBPRINT) { throw 'The Windows runner did not provide CODE_SIGNING_CERTIFICATE_THUMBPRINT.' }
+          if ($env:SIGNING_PROVIDER -eq 'artifact-signing' -and -not ($env:AZURE_TENANT_ID -and $env:AZURE_CLIENT_ID -and $env:AZURE_CLIENT_SECRET)) {
+            throw 'Forgejo secrets AZURE_TENANT_ID, AZURE_CLIENT_ID and AZURE_CLIENT_SECRET are required for artifact-signing.'
+          }
           if (Get-ChildItem Env: | Where-Object Name -Match '(?i)(PIV|PKCS11|PKCS_11).*PIN|PIN.*(PIV|PKCS11|PKCS_11)') {
             throw 'A hardware-token PIN environment channel is present; signing refuses to run.'
           }
@@ -55,6 +83,7 @@ jobs:
         env:
           EXPECTED_COMMIT: ${{ inputs.expected_commit }}
           RELEASE_VERSION: ${{ inputs.version }}
+          SIGNING_PROVIDER: ${{ inputs.signing_provider || 'certificate' }}
         run: |
           $ErrorActionPreference = 'Stop'
           git reset --hard HEAD
@@ -67,16 +96,18 @@ jobs:
           }
           $manifestVersion = [string](Import-PowerShellDataFile ./LISSTech.Billboard.psd1).ModuleVersion
           if ($manifestVersion -ne $env:RELEASE_VERSION) { throw "Manifest version '$manifestVersion' differs from requested '$env:RELEASE_VERSION'." }
-          $thumbprint = $env:CODE_SIGNING_CERTIFICATE_THUMBPRINT.Replace(' ', '').ToUpperInvariant()
-          if ($thumbprint -notmatch '^[0-9A-F]{40}$') { throw 'The configured certificate thumbprint is malformed.' }
-          $cert = Get-ChildItem Cert:\CurrentUser\My, Cert:\LocalMachine\My -CodeSigningCert |
-            Where-Object Thumbprint -eq $thumbprint | Select-Object -First 1
-          if (-not $cert -or -not $cert.HasPrivateKey -or $cert.Subject -ne 'CN=LISS Consulting Corp.') {
-            throw 'The exact LISS Authenticode identity with private key is unavailable.'
+          if ($env:SIGNING_PROVIDER -eq 'certificate') {
+            $thumbprint = $env:CODE_SIGNING_CERTIFICATE_THUMBPRINT.Replace(' ', '').ToUpperInvariant()
+            if ($thumbprint -notmatch '^[0-9A-F]{40}$') { throw 'The configured certificate thumbprint is malformed.' }
+            $cert = Get-ChildItem Cert:\CurrentUser\My, Cert:\LocalMachine\My -CodeSigningCert |
+              Where-Object Thumbprint -eq $thumbprint | Select-Object -First 1
+            if (-not $cert -or -not $cert.HasPrivateKey -or $cert.Subject -ne 'CN=LISS Consulting Corp.') {
+              throw 'The exact LISS Authenticode identity with private key is unavailable.'
+            }
+            if ($cert.NotAfter.ToUniversalTime() -le (Get-Date).ToUniversalTime()) { throw 'The Authenticode certificate is expired.' }
           }
-          if ($cert.NotAfter.ToUniversalTime() -le (Get-Date).ToUniversalTime()) { throw 'The Authenticode certificate is expired.' }
 
-      - name: Test, build, and sign Windows package
+      - name: Test and build Windows package
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -84,6 +115,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Windows tests failed.' }
           just assemble
           if ($LASTEXITCODE -ne 0) { throw 'Windows release assembly failed.' }
+
+      - name: Sign Windows package
+        shell: pwsh
+        env:
+          BILLBOARD_SIGNING_PROVIDER: ${{ inputs.signing_provider || 'certificate' }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:BILLBOARD_SIGNING_PROVIDER -eq 'certificate') {
+            # Secrets are only for Artifact Signing; keep them out of the certificate path.
+            Remove-Item Env:AZURE_TENANT_ID, Env:AZURE_CLIENT_ID, Env:AZURE_CLIENT_SECRET -ErrorAction SilentlyContinue
+          }
           just sign
           if ($LASTEXITCODE -ne 0) { throw 'Windows signing failed.' }
 
@@ -91,27 +136,57 @@ jobs:
         shell: pwsh
         env:
           RELEASE_VERSION: ${{ inputs.version }}
+          SIGNING_PROVIDER: ${{ inputs.signing_provider || 'certificate' }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $root = Resolve-Path 'Release/LISSTech.Billboard'
-          $files = @(
-            "$root/LISSTech.Billboard.psd1",
-            "$root/LISSTech.Billboard.psm1",
-            "$root/Assembly/LISSTech.Billboard.dll",
-            "$root/Bin/Billboard.exe"
+          $root = (Resolve-Path 'Release/LISSTech.Billboard').Path
+          $required = @(
+            'LISSTech.Billboard.psd1',
+            'LISSTech.Billboard.psm1',
+            'Assembly/LISSTech.Billboard.dll',
+            'Bin/Billboard.exe'
           )
-          $expectedThumbprint = $env:CODE_SIGNING_CERTIFICATE_THUMBPRINT.Replace(' ', '').ToUpperInvariant()
-          foreach ($file in $files) {
-            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing signed artifact: $file" }
-            $signature = Get-AuthenticodeSignature -LiteralPath $file
-            if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or
-                $signature.SignerCertificate.Subject -ne 'CN=LISS Consulting Corp.' -or
-                $signature.SignerCertificate.Thumbprint -ne $expectedThumbprint -or
-                -not $signature.TimeStamperCertificate) {
-              throw "Authenticode verification failed for $file."
+          foreach ($relative in $required) {
+            if (-not (Test-Path -LiteralPath (Join-Path $root $relative) -PathType Leaf)) { throw "Missing signed artifact: $relative" }
+          }
+          # Every shipped PE and PowerShell file must be Valid (trusted chain, timestamped). The ones we built
+          # must carry our identity; vendor-signed files keep their publisher's signature.
+          $files = Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.Extension -in '.dll', '.exe', '.ps1', '.psm1', '.psd1', '.ps1xml' }
+          $expectedThumbprint = if ($env:CODE_SIGNING_CERTIFICATE_THUMBPRINT) { $env:CODE_SIGNING_CERTIFICATE_THUMBPRINT.Replace(' ', '').ToUpperInvariant() } else { '' }
+          foreach ($item in $files) {
+            $relative = $item.FullName.Substring($root.Length + 1).Replace('\', '/')
+            $signature = Get-AuthenticodeSignature -LiteralPath $item.FullName
+            if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or -not $signature.TimeStamperCertificate) {
+              throw "Authenticode verification failed for $relative ($($signature.Status))."
             }
+            $signer = $signature.SignerCertificate
+            $isVendor = ($relative -eq 'Bin/ServiceUI.exe' -or $signer.Subject -match '(?i)O=Microsoft Corporation') -and $relative -notin $required
+            if ($isVendor) { Write-Host "vendor-signed: $relative ($($signer.Subject))"; continue }
+            if ($env:SIGNING_PROVIDER -eq 'certificate') {
+              if ($signer.Subject -ne 'CN=LISS Consulting Corp.' -or $signer.Thumbprint -ne $expectedThumbprint) {
+                throw "Authenticode identity mismatch for $relative."
+              }
+            } elseif ($signer.Subject -notmatch ('(?i)(^|, )CN=' + [regex]::Escape($env:ARTIFACT_SIGNING_EXPECTED_CN) + '(,|$)') -or
+                      $signer.Issuer -notmatch '(?i)CN=Microsoft ID Verified CS') {
+              throw "Artifact Signing identity mismatch for ${relative}: $($signer.Subject) / $($signer.Issuer)"
+            }
+            Write-Host "signed: $relative ($($signer.Subject); timestamp $($signature.TimeStamperCertificate.Subject))"
           }
           New-Item -ItemType Directory -Path Release/Artifacts -Force | Out-Null
+
+          # PowerShell Gallery package: built from the signed module so the published nupkg is byte-identical to
+          # this artifact. Publish it with Publish-PSResource -NupkgPath (or nuget push); never rebuild it.
+          $packageDir = Join-Path $PWD 'Release/Package'
+          if (Test-Path $packageDir) { Remove-Item $packageDir -Recurse -Force }
+          New-Item -ItemType Directory -Path $packageDir -Force | Out-Null
+          Compress-PSResource -Path $root -DestinationPath $packageDir -SkipModuleManifestValidate
+          $nupkg = Get-Item (Join-Path $packageDir "LISSTech.Billboard.$env:RELEASE_VERSION.nupkg")
+          Copy-Item -LiteralPath $nupkg.FullName -Destination Release/Artifacts -Force
+          $nupkgCopy = "Release/Artifacts/$($nupkg.Name)"
+          Get-FileHash -Algorithm SHA256 -LiteralPath $nupkgCopy |
+            ForEach-Object { "$($_.Hash.ToLowerInvariant())  $($nupkg.Name)" } |
+            Set-Content -LiteralPath "$nupkgCopy.sha256" -Encoding ascii
+
           $archive = "Release/Artifacts/LISSTech-Billboard-Windows-$env:RELEASE_VERSION.zip"
           Compress-Archive -Path "$root/*" -DestinationPath $archive -CompressionLevel Optimal
           Get-FileHash -Algorithm SHA256 -LiteralPath $archive |
@@ -119,14 +194,15 @@ jobs:
             Set-Content -LiteralPath "$archive.sha256" -Encoding ascii
 
       - name: Upload signed Windows package
-        uses: https://code.forgejo.org/actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: https://code.forgejo.org/actions/upload-artifact@c6a3b2bd78b3985e4b2f15397fec357f0fd808de
         with:
-          name: billboard-windows-${{ inputs.version }}-${{ inputs.expected_commit }}
+          name: ${{ inputs.branch_test == 'true' && 'branch-test-' || '' }}billboard-windows-${{ inputs.version }}-${{ inputs.expected_commit }}
           path: |
             Release/Artifacts/LISSTech-Billboard-Windows-${{ inputs.version }}.zip
             Release/Artifacts/LISSTech-Billboard-Windows-${{ inputs.version }}.zip.sha256
+            Release/Artifacts/LISSTech.Billboard.${{ inputs.version }}.nupkg
+            Release/Artifacts/LISSTech.Billboard.${{ inputs.version }}.nupkg.sha256
           if-no-files-found: error
-          compression-level: 0
           retention-days: 30
 
       - name: Clean persistent Windows workspace
@@ -141,11 +217,12 @@ jobs:
 
   macos:
     name: Build, Developer ID-sign, and notarize macOS package
+    if: ${{ inputs.branch_test != 'true' && inputs.macos != 'false' }}
     runs-on: [macos, billboard-macos-CST-ISLAB-MAC2]
     timeout-minutes: 60
     env:
-      MACOS_APP_IDENTITY: Developer ID Application: Liss Consulting Corp. (2B987AZ6ZT)
-      MACOS_INSTALLER_IDENTITY: Developer ID Installer: Liss Consulting Corp. (2B987AZ6ZT)
+      MACOS_APP_IDENTITY: "Developer ID Application: Liss Consulting Corp. (2B987AZ6ZT)"
+      MACOS_INSTALLER_IDENTITY: "Developer ID Installer: Liss Consulting Corp. (2B987AZ6ZT)"
       MACOS_NOTARY_PROFILE: ltac-notary
       MACOS_KEYCHAIN: /Users/ltac-ci/Library/Keychains/lisstech-release.keychain-db
     steps:
@@ -228,14 +305,13 @@ jobs:
           shasum -a 256 "Release/Artifacts/$(basename "$package")" > "Release/Artifacts/$(basename "$package").sha256"
 
       - name: Upload signed macOS package
-        uses: https://code.forgejo.org/actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: https://code.forgejo.org/actions/upload-artifact@c6a3b2bd78b3985e4b2f15397fec357f0fd808de
         with:
           name: billboard-macos-${{ inputs.version }}-${{ inputs.expected_commit }}
           path: |
             Release/Artifacts/LISSTech-Billboard-${{ inputs.version }}.pkg
             Release/Artifacts/LISSTech-Billboard-${{ inputs.version }}.pkg.sha256
           if-no-files-found: error
-          compression-level: 0
           retention-days: 30
 
       - name: Clean persistent macOS workspace
