@@ -160,7 +160,7 @@ jobs:
               throw "Authenticode verification failed for $relative ($($signature.Status))."
             }
             $signer = $signature.SignerCertificate
-            $isVendor = $signer.Subject -match '(?i)CN=Microsoft (Corporation|Windows)' -and $relative -notin $required
+            $isVendor = $signer.Subject -match '(?i)O=Microsoft Corporation' -and $relative -notin $required
             if ($isVendor) { Write-Host "vendor-signed: $relative ($($signer.Subject))"; continue }
             if ($env:SIGNING_PROVIDER -eq 'certificate') {
               if ($signer.Subject -ne 'CN=LISS Consulting Corp.' -or $signer.Thumbprint -ne $expectedThumbprint) {
