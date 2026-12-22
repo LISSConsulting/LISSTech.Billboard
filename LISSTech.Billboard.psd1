@@ -40,7 +40,7 @@
             Tags         = @('Windows', 'WPF', 'Notification', 'Toast', 'Modal', 'Endpoint', 'RMM', 'MDM', 'MSP', 'ServiceUI', 'Branding', 'DarkMode')
             LicenseUri   = 'https://github.com/LISSConsulting/LISSTech.Billboard/blob/trunk/LICENSE'
             ProjectUri   = 'https://github.com/LISSConsulting/LISSTech.Billboard'
-            ReleaseNotes = 'Adds -Design Modern: Segoe UI type scale, capped text column, leading icon / restart illustration / countdown ring, sentence-case content-sized buttons (filled, outlined, link), muted -Hint / -Note / -TitleAside, and a divider footer row on dialogs with the support text in the UI font. Classic (default) is unchanged. Includes compact toast buttons, -FooterText and fit-to-content toast height. This release is unsigned by decision of 2026-12-17.'
+            ReleaseNotes = 'Adds -Design Modern: Segoe UI type scale, capped text column, leading icon / restart illustration / countdown ring, sentence-case content-sized buttons (filled, outlined, link), muted -Hint / -Note / -TitleAside, and a divider footer row on dialogs with the support text in the UI font. Classic (default) is unchanged. Includes compact toast buttons, -FooterText and fit-to-content toast height. Every shipped binary and PowerShell file is Authenticode-signed (Azure Artifact Signing, CN=LISS Technologies LLC) and timestamped.'
         }
     }
 }
